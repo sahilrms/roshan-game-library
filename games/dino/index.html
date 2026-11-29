@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Dino Dash</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand, GY = 440;
+  let ch = 'roshan', state = 'menu', d, obs, speed, dist, frame, nextO, duck, stars, clouds, parts;
+  clouds = []; for (let i = 0; i < 6; i++) clouds.push({ x: R(0, W), y: R(40, 220), s: R(0.6, 1.2) });
+  stars = []; for (let i = 0; i < 60; i++) stars.push({ x: R(0, W), y: R(0, 300) });
+  obs = []; d = { x: 150, y: GY, vy: 0 }; dist = 0; frame = 0; speed = 7; duck = false; parts = [];
+  function start() { d = { x: 150, y: GY, vy: 0 }; obs = []; speed = 7; dist = 0; frame = 0; nextO = 80; duck = false; parts = []; state = 'play'; }
+  function jump() { if (state === 'play' && d.y >= GY) { d.vy = -14.5; RL.sfx.jump(); } }
+  function dim() { return duck && d.y >= GY ? { w: 66, h: 38 } : { w: 46, h: 70 }; }
+  function update() {
+    clouds.forEach(c => { c.x -= 0.4 * c.s; if (c.x < -120) c.x = W + 60; });
+    parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.l--; }); parts = parts.filter(p => p.l > 0);
+    if (state !== 'play') return;
+    frame++; speed = Math.min(15, 7 + dist / 600); dist += speed / 8;
+    d.vy += 0.75; d.y += d.vy; if (d.y > GY) { d.y = GY; d.vy = 0; if (frame % 5 === 0) parts.push({ x: d.x, y: GY, vx: -2, vy: -1, l: 14 }); }
+    nextO -= speed;
+    if (nextO <= 0) { const r = Math.random(); if (r < 0.62) { const n = 1 + Math.floor(Math.random() * 3); obs.push({ t: 'cac', x: W + 40, w: 28 * n, h: 54 + Math.random() * 24, n }); } else obs.push({ t: 'bird', x: W + 40, w: 56, h: 36, y: Math.random() < 0.5 ? GY - 40 : GY - 95 }); nextO = 320 + speed * 22 + R(0, 240); }
+    obs.forEach(o => { o.x -= speed; }); obs = obs.filter(o => o.x > -100);
+    const m = dim(), px = d.x - m.w / 2 + 6, pw = m.w - 12, py = d.y - m.h + 6;
+    for (const o of obs) {
+      const oy = o.t === 'cac' ? GY - o.h : o.y - o.h, ox = o.x + 4, ow = o.w - 8;
+      if (px < ox + ow && px + pw > ox && py < oy + (o.t === 'cac' ? o.h : o.h) - 4 && d.y > oy + 6) { state = 'over'; RL.sfx.hit(); setTimeout(() => RL.over({ id: 'dino', title: 'Dino down! 🦖', sub: Math.floor(dist) + ' metres', score: Math.floor(dist), thr: [300, 800, 1500], retry: start }), 400); break; }
+    }
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function dino() {
+    const m = dim(), run = state === 'play' && d.y >= GY ? Math.sin(frame * 0.5) * 8 : 0, x = d.x, y = d.y, c = RL.CH[ch];
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(x, GY + 3, 36, 7, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.moveTo(x - 30, y - 30); ctx.quadraticCurveTo(x - 62, y - 20, x - 58, y - 2); ctx.lineTo(x - 28, y - 16); ctx.fill();   // tail
+    ctx.beginPath(); ctx.ellipse(x - 2, y - (duck && d.y >= GY ? 18 : 34), 32, duck && d.y >= GY ? 16 : 26, 0, 0, 7); ctx.fill();
+    ctx.fillRect(x - 16 + run, y - 14, 10, 14); ctx.fillRect(x + 6 - run, y - 14, 10, 14);
+    ctx.fillStyle = '#81c784'; ctx.beginPath(); ctx.ellipse(x - 2, y - (duck && d.y >= GY ? 12 : 24), 20, duck && d.y >= GY ? 8 : 16, 0, 0, 7); ctx.fill();
+    const hy = duck && d.y >= GY ? y - 34 : y - 74;
+    ctx.fillStyle = '#4caf50'; ctx.fillRect(x + 6, hy + 10, 22, 22); ctx.fillRect(x + 12, hy + 18, 34, 18);
+    RL.face(ctx, ch, x + 18, hy + 8, 22);
+    ctx.fillStyle = '#e63946'; ctx.fillRect(x - 4, hy - 8, 44, 5);
+  }
+  function draw() {
+    const night = Math.floor(dist / 400) % 2 === 1;
+    const g = ctx.createLinearGradient(0, 0, 0, GY); if (night) { g.addColorStop(0, '#0a0f3d'); g.addColorStop(1, '#3a3a7a'); } else { g.addColorStop(0, '#ffd39a'); g.addColorStop(1, '#fff3d8'); }
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (night) { ctx.fillStyle = '#fff'; stars.forEach(s => ctx.fillRect(s.x, s.y, 2, 2)); ctx.fillStyle = '#f4f1d0'; ctx.beginPath(); ctx.arc(780, 90, 34, 0, 7); ctx.fill(); } else { ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.arc(780, 100, 44, 0, 7); ctx.fill(); }
+    ctx.fillStyle = night ? 'rgba(255,255,255,.25)' : 'rgba(255,255,255,.9)'; clouds.forEach(c => { ctx.beginPath(); ctx.arc(c.x, c.y, 22 * c.s, 0, 7); ctx.arc(c.x + 24 * c.s, c.y - 8 * c.s, 28 * c.s, 0, 7); ctx.arc(c.x + 52 * c.s, c.y, 22 * c.s, 0, 7); ctx.fill(); });
+    ctx.fillStyle = night ? '#6a5a4a' : '#d8b878'; ctx.fillRect(0, GY, W, H - GY); ctx.fillStyle = night ? '#4a3a2a' : '#b8985a'; ctx.fillRect(0, GY, W, 4);
+    ctx.fillStyle = 'rgba(0,0,0,.15)'; for (let i = 0; i < 20; i++) ctx.fillRect(((i * 97 - dist * 8) % (W + 100) + W + 100) % (W + 100) - 50, GY + 20 + (i % 4) * 22, 22, 4);
+    if (state !== 'menu') {
+      obs.forEach(o => { if (o.t === 'cac') { for (let i = 0; i < o.n; i++) { ctx.font = (o.h * 1.15) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('🌵', o.x + 14 + i * 28, GY + 6); } } else { ctx.font = '56px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(frame % 20 < 10 ? '🦅' : '🕊️', o.x + 28, o.y - 18); } });
+      dino(); parts.forEach(p => { ctx.globalAlpha = p.l / 14; ctx.fillStyle = '#b8985a'; ctx.fillRect(p.x, p.y, 5, 5); }); ctx.globalAlpha = 1;
+      txt(Math.floor(dist) + ' m', W - 20, 30, 30, night ? '#fff' : '#5a3a1a', 'right');
+      if (frame < 220 && state === 'play') txt(RL.isTouch ? 'Tap TOP = jump • Hold BOTTOM = duck' : '↑ / Space = jump • ↓ = duck', W / 2, 120, 26, night ? '#fff' : '#5a3a1a', 'center');
+    }
+  }
+  cv.addEventListener('pointerdown', e => { const q = pos(e); if (q.y < 330) jump(); else duck = true; });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { duck = false; }));
+  addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'ArrowUp') { jump(); e.preventDefault(); } if (e.key === 'ArrowDown') { duck = true; e.preventDefault(); } });
+  addEventListener('keyup', e => { if (e.key === 'ArrowDown') duck = false; });
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Who is the dino?');
+})();
+</script>
+</body></html>

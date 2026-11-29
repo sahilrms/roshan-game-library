@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Maze Chase</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const COLS = 21, ROWS = 15, CS = 32, OX = 144, OY = 40, DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]], ri = n => Math.floor(Math.random() * n);
+  const GC = ['#ff4d4d', '#ff8ad8', '#4de0ff', '#ffb04d'];
+  let ch = 'roshan', state = 'menu', maze, dots, pl, ghosts, lives, score, level, frame, power, combo, floats, want, parts, pause, homeX, homeY;
+  maze = Array.from({ length: ROWS }, () => Array(COLS).fill(1)); pl = { x: 0, y: 0, dx: 0, dy: 0 }; ghosts = []; floats = []; parts = []; frame = 0; power = 0; lives = 3; score = 0; level = 1; dots = 0; pause = 0;
+  function gen() {
+    const g = Array.from({ length: ROWS }, () => Array(COLS).fill(1)), vis = Array.from({ length: 7 }, () => Array(10).fill(false));
+    (function carve(cx, cy) { vis[cy][cx] = true; g[cy * 2 + 1][cx * 2 + 1] = 0; for (const d of RL.shuffle(DIRS)) { const nx = cx + d[0], ny = cy + d[1]; if (nx >= 0 && ny >= 0 && nx < 10 && ny < 7 && !vis[ny][nx]) { g[cy * 2 + 1 + d[1]][cx * 2 + 1 + d[0]] = 0; carve(nx, ny); } } })(5, 3);
+    for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) if (g[y][x] === 1 && ((x % 2 === 1) !== (y % 2 === 1)) && Math.random() < 0.38) g[y][x] = 0;
+    dots = 0; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (g[y][x] === 0) { g[y][x] = 2; dots++; }
+    [[1, 1], [19, 1], [1, 13], [19, 13]].forEach(([x, y]) => { g[y][x] = 3; }); [[10, 13], [10, 7], [9, 7], [11, 7]].forEach(([x, y]) => { if (g[y][x] === 2) dots--; if (g[y][x] === 3) dots--; g[y][x] = 0; });
+    return g;
+  }
+  const cx = t => OX + t * CS + CS / 2, cy = t => OY + t * CS + CS / 2;
+  function reset(full) {
+    pl = { x: cx(10), y: cy(13), dx: 0, dy: 0 }; want = null; power = 0; combo = 0;
+    ghosts = [0, 1, 2, 3].map(i => ({ i, x: cx(10), y: cy(7), dx: 0, dy: -1, wait: 40 + i * 140 - (level - 1) * 15, fear: false }));
+  }
+  function start() { lives = 3; score = 0; level = 1; maze = gen(); reset(); floats = []; parts = []; state = 'play'; }
+  const tx = e => Math.floor((e.x - OX) / CS), ty = e => Math.floor((e.y - OY) / CS);
+  const atC = e => (e.x - OX) % CS === 16 && (e.y - OY) % CS === 16;
+  const can = (x, y, d) => { const nx = x + d[0], ny = y + d[1]; return nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && maze[ny][nx] !== 1; };
+  function say(t, x, y) { floats.push({ t, x, y, l: 40 }); }
+  function loseLife() { lives--; RL.sfx.hit(); state = 'dying'; pause = 70; }
+  function update() {
+    frame++; floats.forEach(f => { f.y -= 0.8; f.l--; }); floats = floats.filter(f => f.l > 0); parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.l--; }); parts = parts.filter(p => p.l > 0);
+    if (state === 'dying') { if (--pause <= 0) { if (lives <= 0) { state = 'over'; RL.over({ id: 'maze', title: 'Caught!', sub: 'Level ' + level, score, thr: [1000, 3000, 6000], retry: start }); } else { reset(); state = 'play'; } } return; }
+    if (state === 'clear') { if (--pause <= 0) { level++; maze = gen(); reset(); state = 'play'; } return; }
+    if (state !== 'play') return;
+    if (power > 0 && --power === 0) { ghosts.forEach(g => { g.fear = false; }); combo = 0; }
+    if (want && (want[0] === -pl.dx && want[1] === -pl.dy) && (pl.dx || pl.dy)) { pl.dx = want[0]; pl.dy = want[1]; }
+    if (atC(pl)) {
+      const x = tx(pl), y = ty(pl), t = maze[y][x];
+      if (t === 2) { maze[y][x] = 0; dots--; score += 10; if (dots % 2) RL.sfx.tick(); } else if (t === 3) { maze[y][x] = 0; dots--; score += 50; power = 420; combo = 0; ghosts.forEach(g => { g.fear = true; }); RL.sfx.coin(); }
+      if (want && can(x, y, want)) { pl.dx = want[0]; pl.dy = want[1]; } if (!can(x, y, [pl.dx, pl.dy])) { pl.dx = 0; pl.dy = 0; }
+      if (dots <= 0) { state = 'clear'; pause = 70; RL.sfx.win(); say('LEVEL CLEAR!', W / 2, 300); return; }
+    }
+    pl.x += pl.dx * 2; pl.y += pl.dy * 2;
+    ghosts.forEach(g => {
+      if (g.wait > 0) { g.wait--; return; }
+      const skip = g.fear ? 2 : Math.max(3, 6 - level); if ((frame + g.i) % skip === 0) return;
+      if (atC(g)) {
+        const x = tx(g), y = ty(g); let opts = DIRS.filter(d => can(x, y, d) && !(d[0] === -g.dx && d[1] === -g.dy)); if (!opts.length) opts = [[-g.dx, -g.dy]];
+        let pick; const px = tx(pl) + (g.i === 1 ? pl.dx * 3 : 0), py = ty(pl) + (g.i === 1 ? pl.dy * 3 : 0);
+        if (g.fear || (g.i === 3 && Math.random() < 0.5)) pick = opts[ri(opts.length)];
+        else if (Math.random() < 0.75) { let bd = 1e9; opts.forEach(d => { const dd = Math.abs(x + d[0] - px) + Math.abs(y + d[1] - py); if (dd < bd) { bd = dd; pick = d; } }); } else pick = opts[ri(opts.length)];
+        g.dx = pick[0]; g.dy = pick[1];
+      }
+      g.x += g.dx * 2; g.y += g.dy * 2;
+      if (Math.hypot(g.x - pl.x, g.y - pl.y) < 22) {
+        if (g.fear) { combo++; const p = 200 * combo; score += p; say('+' + p, g.x, g.y); RL.sfx.pop(700); for (let i = 0; i < 10; i++) parts.push({ x: g.x, y: g.y, vx: RL.rand(-3, 3), vy: RL.rand(-3, 3), l: 20 }); g.x = cx(10); g.y = cy(7); g.dx = 0; g.dy = -1; g.fear = false; g.wait = 90; }
+        else loseLife();
+      }
+    });
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function ghost(g) {
+    const blink = g.fear && power < 120 && Math.floor(frame / 8) % 2; ctx.fillStyle = g.fear ? (blink ? '#fff' : '#3a4adb') : GC[g.i];
+    ctx.beginPath(); ctx.arc(g.x, g.y - 2, 14, Math.PI, 0); ctx.lineTo(g.x + 14, g.y + 13); for (let i = 0; i < 4; i++) ctx.lineTo(g.x + 14 - (i + 0.5) * 7, g.y + (i % 2 ? 13 : 8)); ctx.lineTo(g.x - 14, g.y + 13); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(g.x - 5, g.y - 4, 4, 0, 7); ctx.arc(g.x + 5, g.y - 4, 4, 0, 7); ctx.fill(); ctx.fillStyle = g.fear ? '#fff' : '#111'; ctx.beginPath(); ctx.arc(g.x - 5 + g.dx * 2, g.y - 4 + g.dy * 2, 2, 0, 7); ctx.arc(g.x + 5 + g.dx * 2, g.y - 4 + g.dy * 2, 2, 0, 7); ctx.fill();
+  }
+  function draw() {
+    ctx.fillStyle = '#05060f'; ctx.fillRect(0, 0, W, H);
+    if (state === 'menu') return;
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const t = maze[y][x], px = OX + x * CS, py = OY + y * CS;
+      if (t === 1) { ctx.fillStyle = '#2f4acb'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px + 1, py + 1, CS - 2, CS - 2, 8) : ctx.rect(px + 1, py + 1, CS - 2, CS - 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(px + 4, py + 4, CS - 8, 4); }
+      else if (t === 2) { ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(px + CS / 2, py + CS / 2, 3.5, 0, 7); ctx.fill(); }
+      else if (t === 3) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px + CS / 2, py + CS / 2, 8 + Math.sin(frame / 6) * 2, 0, 7); ctx.fill(); }
+    }
+    ghosts.forEach(ghost);
+    if (!(state === 'dying' && pause % 8 < 4)) RL.face(ctx, ch, pl.x, pl.y, 14);
+    parts.forEach(p => { ctx.globalAlpha = p.l / 20; ctx.fillStyle = '#fff'; ctx.fillRect(p.x, p.y, 5, 5); }); ctx.globalAlpha = 1;
+    floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 18); txt(f.t, f.x, f.y, 26, '#ffe680', 'center'); }); ctx.globalAlpha = 1;
+    for (let i = 0; i < lives; i++) RL.face(ctx, ch, 150 + i * 30, 22, 11); txt('Score ' + score, W - 20, 22, 26, '#fff', 'right'); txt('Level ' + level, W / 2, 22, 22, '#9ecbff', 'center');
+    if (frame < 200 && state === 'play') txt(RL.isTouch ? 'Swipe to steer • eat all the dots!' : 'Arrow keys to steer • eat all the dots!', W / 2, 545, 22, '#fff', 'center');
+  }
+  let sx = 0, sy = 0, down = false;
+  cv.addEventListener('pointerdown', e => { const q = pos(e); sx = q.x; sy = q.y; down = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+  cv.addEventListener('pointermove', e => { if (!down) return; const q = pos(e), dx = q.x - sx, dy = q.y - sy; if (Math.hypot(dx, dy) < 22) return; want = Math.abs(dx) > Math.abs(dy) ? [dx > 0 ? 1 : -1, 0] : [0, dy > 0 ? 1 : -1]; sx = q.x; sy = q.y; });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false; }));
+  addEventListener('keydown', e => { const m = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] }[e.key]; if (m) { want = m; e.preventDefault(); } });
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Who is chasing dots?');
+})();
+</script>
+</body></html>

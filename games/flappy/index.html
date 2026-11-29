@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Flappy Flyer</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand, GR = 500;
+  let ch = 'roshan', state = 'menu', b, pipes, score, frame, scroll, started, clouds, parts;
+  clouds = []; for (let i = 0; i < 6; i++) clouds.push({ x: R(0, W), y: R(30, 250), s: R(0.6, 1.3) });
+  b = { x: 260, y: 270, vy: 0, r: 22 }; pipes = []; score = 0; frame = 0; scroll = 0; started = false; parts = [];
+  function start() { b = { x: 260, y: 270, vy: 0, r: 22 }; pipes = []; score = 0; scroll = 0; started = false; parts = []; state = 'play'; }
+  function flap() { if (state !== 'play') return; started = true; b.vy = -8.4; RL.sfx.jump(); for (let i = 0; i < 4; i++) parts.push({ x: b.x - 18, y: b.y + 10, vx: R(-2, 0), vy: R(0, 2), l: 18 }); }
+  function die() { state = 'over'; RL.sfx.hit(); setTimeout(() => RL.over({ id: 'flappy', title: 'Oops! Splat!', sub: 'You flew through ' + score + ' gaps', score, thr: [5, 15, 30], retry: start }), 500); }
+  function update() {
+    frame++; clouds.forEach(c => { c.x -= 0.3 * c.s; if (c.x < -120) c.x = W + 60; });
+    parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.l--; }); parts = parts.filter(p => p.l > 0);
+    if (state === 'menu') return;
+    if (state === 'over') { b.vy += 0.6; b.y = Math.min(GR - b.r, b.y + b.vy); return; }
+    scroll += 3.2;
+    if (!started) { b.y = 270 + Math.sin(frame / 12) * 10; return; }
+    const sp = Math.min(5.2, 3.2 + score * 0.05);
+    b.vy = Math.min(b.vy + 0.5, 10); b.y += b.vy;
+    pipes.forEach(p => { p.x -= sp; });
+    if (!pipes.length || pipes[pipes.length - 1].x < W - 260) { const gap = Math.max(150, 185 - score * 1.5); pipes.push({ x: W + 40, gy: R(110 + gap / 2, GR - 70 - gap / 2), gap, passed: false }); }
+    pipes = pipes.filter(p => p.x > -90);
+    for (const p of pipes) {
+      if (!p.passed && p.x + 40 < b.x) { p.passed = true; score++; RL.sfx.coin(); }
+      if (b.x + b.r - 4 > p.x - 40 && b.x - b.r + 4 < p.x + 40 && (b.y - b.r + 4 < p.gy - p.gap / 2 || b.y + b.r - 4 > p.gy + p.gap / 2)) return die();
+    }
+    if (b.y + b.r > GR || b.y - b.r < -40) die();
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function pipe(x, y0, y1, cap) {
+    const g = ctx.createLinearGradient(x - 40, 0, x + 40, 0); g.addColorStop(0, '#2f9a3a'); g.addColorStop(0.5, '#7ae070'); g.addColorStop(1, '#2f9a3a');
+    ctx.fillStyle = g; ctx.fillRect(x - 36, y0, 72, y1 - y0); ctx.fillRect(x - 42, cap ? y1 - 28 : y0, 84, 28); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 3; ctx.strokeRect(x - 36, y0, 72, y1 - y0); ctx.strokeRect(x - 42, cap ? y1 - 28 : y0, 84, 28);
+  }
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, 0, GR); g.addColorStop(0, '#5dbcff'); g.addColorStop(1, '#d6f1ff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; clouds.forEach(c => { ctx.beginPath(); ctx.arc(c.x, c.y, 24 * c.s, 0, 7); ctx.arc(c.x + 26 * c.s, c.y - 10 * c.s, 30 * c.s, 0, 7); ctx.arc(c.x + 56 * c.s, c.y, 24 * c.s, 0, 7); ctx.fill(); });
+    ctx.fillStyle = '#7fd47a'; ctx.beginPath(); ctx.moveTo(0, GR); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GR - 50 - Math.sin((x + scroll * 0.3) / 80) * 25); ctx.lineTo(W, GR); ctx.fill();
+    pipes.forEach(p => { pipe(p.x, 0, p.gy - p.gap / 2, true); pipe(p.x, p.gy + p.gap / 2, GR, false); });
+    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(0, GR, W, H - GR); ctx.fillStyle = '#5cc24a'; ctx.fillRect(0, GR, W, 14); ctx.fillStyle = 'rgba(0,0,0,.15)'; for (let x = -((scroll * 1) % 60); x < W; x += 60) ctx.fillRect(x, GR + 14, 30, 8);
+    parts.forEach(p => { ctx.globalAlpha = p.l / 18; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.max(-0.5, Math.min(1.1, b.vy * 0.08)));
+    const w = Math.sin(frame / 3) * 10; ctx.fillStyle = RL.CH[ch].color; ctx.beginPath(); ctx.ellipse(-12, 8 + w * 0.4, 20, 11 + w * 0.3, -0.4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.moveTo(18, 4); ctx.lineTo(40, 10); ctx.lineTo(18, 18); ctx.fill();
+    RL.face(ctx, ch, 0, 0, b.r); ctx.restore();
+    if (state !== 'menu') { txt(String(score), W / 2, 70, 64, '#fff', 'center'); if (!started && state === 'play') { txt('TAP to flap!', W / 2, 190, 36, '#fff', 'center'); } }
+  }
+  cv.addEventListener('pointerdown', flap);
+  addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'ArrowUp') { flap(); e.preventDefault(); } });
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Who is flying?');
+})();
+</script>
+</body></html>

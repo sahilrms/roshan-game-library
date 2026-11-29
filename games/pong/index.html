@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pong &amp; Air Hockey</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand, clamp = RL.clamp, WIN = 7, GOAL0 = 180, GOAL1 = 380;
+  let mode = 'pong1', state = 'menu', sc = [0, 0], ball, L, Rt, frame = 0, serve = 0, wait = 0, hits = 0, parts = [], ptr = {}, names = ['Roshan', 'Aykiz'], two = false, air = false, trail = [];
+  ball = { x: W / 2, y: H / 2, vx: 0, vy: 0 }; L = { x: 40, y: 280, vy: 0 }; Rt = { x: W - 40, y: 280, vy: 0 };
+  function start() {
+    air = mode.startsWith('air'); two = mode.endsWith('2'); sc = [0, 0]; serve = 0; state = 'play'; hits = 0; reset(0);
+  }
+  function reset(dir) {
+    wait = 50; hits = 0; trail = [];
+    if (air) { ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 24 }; L = { x: 120, y: 280, px: 120, py: 280, r: 38 }; Rt = { x: W - 120, y: 280, px: W - 120, py: 280, r: 38 }; }
+    else { const a = R(-0.4, 0.4); ball = { x: W / 2, y: H / 2, vx: (dir ? -1 : 1) * 7 * Math.cos(a), vy: 7 * Math.sin(a), r: 11 }; L = { x: 40, y: 280 }; Rt = { x: W - 40, y: 280 }; }
+  }
+  function score(side) {
+    sc[side]++; RL.sfx.coin(); for (let i = 0; i < 16; i++) parts.push({ x: ball.x, y: ball.y, vx: R(-5, 5), vy: R(-5, 5), l: 25 });
+    if (sc[side] >= WIN) return end(side);
+    reset(side);
+  }
+  function end(side) {
+    state = 'over'; const humanWon = side === 0, name = side === 0 ? names[0] : (two ? names[1] : 'Computer');
+    if (!two) { const sco = humanWon ? 100 + (WIN - sc[1]) * 15 + (air ? 20 : 0) : 10; setTimeout(() => RL.over({ id: 'pong', title: humanWon ? 'You win! 🎉' : 'Computer wins', sub: sc[0] + ' – ' + sc[1], score: sco, thr: [100, 150, 190], retry: start }), 500); }
+    else { RL.sfx.win(); setTimeout(() => RL.menu(name + ' wins! 🎉', [{ emoji: '🔄', label: 'Play again', val: 1, sub: sc[0] + ' – ' + sc[1] }, { emoji: '🏠', label: 'Library', val: 2 }], v => { if (v === 1) start(); else location.href = RL.root + 'index.html'; }), 500); }
+  }
+  function ctl(e, p) {
+    const q = pos(e); const side = two ? (ptr[e.pointerId] !== undefined ? ptr[e.pointerId] : (q.x < W / 2 ? 0 : 1)) : 0; ptr[e.pointerId] = side;
+    const o = side === 0 ? L : Rt;
+    if (air) { const x = side === 0 ? clamp(q.x, o.r + 10, W / 2 - o.r - 4) : clamp(q.x, W / 2 + o.r + 4, W - o.r - 10); o.tx = x; o.ty = clamp(q.y, o.r + 10, H - o.r - 10); }
+    else o.ty = clamp(q.y, 55, H - 55);
+  }
+  function update() {
+    frame++; parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.l--; }); parts = parts.filter(p => p.l > 0);
+    if (state !== 'play') return;
+    if (!air) {
+      if (L.ty !== undefined) L.y += (L.ty - L.y) * 0.4;
+      if (!two) { const cp = 4.4 + sc[0] * 0.3; Rt.y += clamp(ball.y - Rt.y, -cp, cp) * (ball.vx > 0 ? 1 : 0.35); } else if (Rt.ty !== undefined) Rt.y += (Rt.ty - Rt.y) * 0.4;
+      if (wait > 0) { wait--; return; }
+      ball.x += ball.vx; ball.y += ball.vy; trail.push({ x: ball.x, y: ball.y }); if (trail.length > 10) trail.shift();
+      if (ball.y < ball.r || ball.y > H - ball.r) { ball.vy *= -1; ball.y = clamp(ball.y, ball.r, H - ball.r); RL.sfx.tick(); }
+      [[L, 1], [Rt, -1]].forEach(([p, d]) => { if (Math.abs(ball.x - p.x) < 16 + ball.r && Math.abs(ball.y - p.y) < 58 && ball.vx * d < 0) { const t = (ball.y - p.y) / 58, sp = Math.min(15, Math.hypot(ball.vx, ball.vy) + 0.5); const a = t * 0.9; ball.vx = d * Math.cos(a) * sp; ball.vy = Math.sin(a) * sp; ball.x = p.x + d * (16 + ball.r); RL.sfx.pop(300 + hits * 20); hits++; } });
+      if (ball.x < -20) score(1); else if (ball.x > W + 20) score(0);
+    } else {
+      [L, Rt].forEach((o, i) => { if (!(i === 1 && !two)) { if (o.tx !== undefined) { o.px = o.x; o.py = o.y; o.x += (o.tx - o.x) * 0.6; o.y += (o.ty - o.y) * 0.6; o.vx = o.x - o.px; o.vy = o.y - o.py; } } });
+      if (!two) {
+        const o = Rt; o.px = o.x; o.py = o.y; let gx = 820, gy = 280;
+        if (ball.x > W / 2 - 10 && wait <= 0) { gx = ball.x + 30; gy = ball.y; if (ball.x > o.x - 6 && ball.x < o.x) { gx = ball.x - 80; gy = ball.y; } } else if (ball.x > W / 2 - 10) { gx = 800; gy = ball.y; }
+        const sp = 5 + sc[0] * 0.3; o.x += clamp(clamp(gx, W / 2 + o.r + 4, W - o.r - 10) - o.x, -sp, sp); o.y += clamp(clamp(gy, o.r + 10, H - o.r - 10) - o.y, -sp, sp); o.vx = o.x - o.px; o.vy = o.y - o.py;
+      }
+      if (wait > 0) { wait--; return; }
+      ball.x += ball.vx; ball.y += ball.vy; ball.vx *= 0.993; ball.vy *= 0.993; trail.push({ x: ball.x, y: ball.y }); if (trail.length > 8) trail.shift();
+      if (ball.y < ball.r) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); RL.sfx.tick(); } if (ball.y > H - ball.r) { ball.y = H - ball.r; ball.vy = -Math.abs(ball.vy); RL.sfx.tick(); }
+      const inGoal = ball.y > GOAL0 && ball.y < GOAL1;
+      if (ball.x < ball.r && !inGoal) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); } if (ball.x > W - ball.r && !inGoal) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); }
+      [L, Rt].forEach(o => {
+        const dx = ball.x - o.x, dy = ball.y - o.y, d = Math.hypot(dx, dy), md = ball.r + o.r;
+        if (d < md && d > 0) { const nx = dx / d, ny = dy / d; ball.x = o.x + nx * md; ball.y = o.y + ny * md; const vn = ball.vx * nx + ball.vy * ny; if (vn < 0) { ball.vx -= 2 * vn * nx; ball.vy -= 2 * vn * ny; } ball.vx += (o.vx || 0) * 1.1 + nx * 2; ball.vy += (o.vy || 0) * 1.1 + ny * 2; RL.sfx.pop(350); }
+      });
+      const sp = Math.hypot(ball.vx, ball.vy); if (sp > 24) { ball.vx *= 24 / sp; ball.vy *= 24 / sp; }
+      if (ball.x < -ball.r) score(1); else if (ball.x > W + ball.r) score(0);
+    }
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function draw() {
+    if (air) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#6ad4ff'); g.addColorStop(1, '#2f7de1'); ctx.fillStyle = g; } else ctx.fillStyle = '#0a1240';
+    ctx.fillRect(0, 0, W, H); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 4; ctx.setLineDash(air ? [] : [14, 14]); ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke(); ctx.setLineDash([]);
+    if (air) { ctx.beginPath(); ctx.arc(W / 2, H / 2, 80, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, GOAL0, 14, GOAL1 - GOAL0); ctx.fillRect(W - 14, GOAL0, 14, GOAL1 - GOAL0); }
+    if (state === 'menu') return;
+    ctx.globalAlpha = 0.25; trail.forEach((t, i) => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(t.x, t.y, ball.r * (i / trail.length), 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+    if (air) {
+      [[L, 'roshan', '#2f7de1'], [Rt, two ? 'aykiz' : null, '#e8559b']].forEach(([o, k, c]) => { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(o.x + 4, o.y + 6, o.r, 0, 7); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill(); if (k) RL.face(ctx, k, o.x, o.y, o.r - 8); else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r - 8, 0, 7); ctx.fill(); ctx.font = '36px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🤖', o.x, o.y + 2); } });
+      ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+    } else {
+      ctx.fillStyle = '#2f7de1'; ctx.fillRect(L.x - 8, L.y - 55, 16, 110); ctx.fillStyle = '#e8559b'; ctx.fillRect(Rt.x - 8, Rt.y - 55, 16, 110);
+      ctx.fillStyle = '#fff'; ctx.shadowColor = '#8fe8ff'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    }
+    parts.forEach(p => { ctx.globalAlpha = p.l / 25; ctx.fillStyle = '#ffe680'; ctx.fillRect(p.x, p.y, 6, 6); }); ctx.globalAlpha = 1;
+    RL.face(ctx, 'roshan', 260, 44, 22); txt(String(sc[0]), 330, 44, 46, '#fff'); txt(String(sc[1]), W - 330, 44, 46, '#fff', 'right');
+    if (two) RL.face(ctx, 'aykiz', W - 260, 44, 22); else { ctx.font = '40px serif'; ctx.textAlign = 'center'; ctx.fillText('🤖', W - 260, 46); }
+    if (frame < 240) txt(two ? 'Each player drags on their own side!' : 'Drag to move your ' + (air ? 'mallet' : 'paddle') + ' • first to ' + WIN + ' wins', W / 2, 520, 22, '#fff', 'center');
+  }
+  cv.addEventListener('pointerdown', e => { ctl(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+  cv.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch' || e.pointerType === 'mouse') ctl(e); });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, e => { delete ptr[e.pointerId]; }));
+  RL.loop(update, draw);
+  RL.menu('🏓 Pong & Air Hockey', [
+    { emoji: '🏓', label: 'Pong vs Computer', val: 'pong1', sub: '1 player' }, { emoji: '👫', label: 'Pong 2 players', val: 'pong2', sub: 'same screen' },
+    { emoji: '🏒', label: 'Air Hockey vs Computer', val: 'air1', sub: '1 player' }, { emoji: '👫', label: 'Air Hockey 2 players', val: 'air2', sub: 'same screen' }
+  ], m => { mode = m; start(); });
+})();
+</script>
+</body></html>
