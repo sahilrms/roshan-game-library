@@ -29,6 +29,9 @@
   #home{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.5);border:2px solid #fff;color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;text-decoration:none;z-index:20}
   body.show #home{left:calc(50% + 32px);top:max(5px,env(safe-area-inset-top));width:40px;height:40px;font-size:18px}
 
+  #spd{position:fixed;top:max(8px,env(safe-area-inset-top));left:calc(max(8px,env(safe-area-inset-left)) + 54px);width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.5);border:2px solid #fff;color:#fff;font-size:22px;z-index:20;padding:0;touch-action:manipulation}
+  body.show #spd{display:none}
+  .toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;border:2px solid #fff;border-radius:20px;padding:6px 18px;font:bold 18px "Trebuchet MS",sans-serif;z-index:40;pointer-events:none}
   #rotate{display:none;position:fixed;inset:0;z-index:30;background:#10163a;color:#fff;flex-direction:column;align-items:center;justify-content:center;font:bold 22px "Trebuchet MS",sans-serif;text-align:center;padding:20px}
   #rotate .ph{font-size:64px;display:inline-block;animation:rot 2s ease-in-out infinite}
   @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -44,6 +47,7 @@
 </div>
 <button id="bP">&#10074;&#10074;</button>
 <a id="home" href="../../index.html" aria-label="Home">&#127968;</a>
+<button id="spd" aria-label="Game speed"></button>
 <div id="rotate"><div class="ph">&#128241;</div><div>Turn your phone sideways<br>to play Roshan's Adventure!</div></div>
 <script src="game.js"></script>
 </body>

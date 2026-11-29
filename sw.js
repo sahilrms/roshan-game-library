@@ -1,6 +1,6 @@
 /* Service worker: lets Roshan's Game Library work offline once it has been opened.
    Network first (so updates arrive when online), cache as the fallback. */
-const CACHE = 'roshan-library-v6';
+const CACHE = 'roshan-library-v7';
 const GAMES = ['adventure', 'space', 'runner', 'metro', 'commando', 'fruit', 'bubble', 'race', 'sports', 'math', 'memory',
   'wordsearch', 'wordbuilder', 'puzzle', 'quiz', 'tictactoe', 'ludo', 'snakes', 'pet', 'drawing', 'music'];
 const CORE = ['./', 'index.html', 'manifest.json', 'shared/lib.js', 'shared/style.css', 'games/adventure/game.js',

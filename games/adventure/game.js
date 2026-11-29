@@ -783,6 +783,21 @@ function draw() {
 
 /* ---------------- Main loop ---------------- */
 let last = 0, acc = 0;
+/* shared game-speed setting (same one the other games use) */
+const SPEEDS = [[0.7, '🐢', 'Slow'], [1, '🚶', 'Normal'], [1.3, '🐇', 'Fast'], [1.6, '🚀', 'Turbo']];
+let gameSpeed = (function () { let v = 1; try { v = +localStorage.getItem('rl_speed'); } catch (e) {} return SPEEDS.some(s => s[0] === v) ? v : 1; })();
+(function () {
+  const b = document.getElementById('spd'); if (!b) return;
+  const show = () => { const s = SPEEDS.find(x => x[0] === gameSpeed) || SPEEDS[1]; b.textContent = s[1]; b.title = 'Speed: ' + s[2]; return s; };
+  show(); let toast = null;
+  b.onclick = () => {
+    const i = SPEEDS.findIndex(x => x[0] === gameSpeed); gameSpeed = SPEEDS[(i + 1) % SPEEDS.length][0];
+    try { localStorage.setItem('rl_speed', String(gameSpeed)); } catch (e) {}
+    const s = show(); if (toast) toast.remove();
+    toast = document.createElement('div'); toast.className = 'toast'; toast.textContent = s[1] + ' Speed: ' + s[2]; document.body.appendChild(toast);
+    const t = toast; setTimeout(() => t.remove(), 1300);
+  };
+})();
 let uiShow = null, uiTwo = null;
 function loop(t) {
   const show = isTouch && state === 'play', two = players.length === 2;
@@ -790,7 +805,8 @@ function loop(t) {
   if (two !== uiTwo) { uiTwo = two; document.body.classList.toggle('two', two); }
   if (isTouch && innerHeight > innerWidth && state === 'play') paused = true;
   acc += Math.min(t - last, 100); last = t;
-  while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; }
+  const stepMs = 1000 / (60 * gameSpeed);
+  while (acc >= stepMs) { update(); acc -= stepMs; }
   draw();
   requestAnimationFrame(loop);
 }

@@ -133,9 +133,11 @@
 
   /* ---------- styles for shared UI ---------- */
   const css = `
-.rl-fab{position:fixed;top:max(8px,env(safe-area-inset-top));width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.5);border:2px solid #fff;color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;text-decoration:none;z-index:60;touch-action:manipulation;cursor:pointer;padding:0;font-family:inherit}
+.rl-fab{position:fixed;top:max(8px,env(safe-area-inset-top));width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.5);border:2px solid #fff;color:#fff;font-size:19px;display:flex;align-items:center;justify-content:center;text-decoration:none;z-index:60;touch-action:manipulation;cursor:pointer;padding:0;font-family:inherit}
 .rl-home{left:max(8px,env(safe-area-inset-left))}
-.rl-mute{left:calc(max(8px,env(safe-area-inset-left)) + 56px)}
+.rl-mute{left:calc(max(8px,env(safe-area-inset-left)) + 46px)}
+.rl-speed{left:calc(max(8px,env(safe-area-inset-left)) + 92px)}
+.rl-toast{position:fixed;top:max(56px,calc(env(safe-area-inset-top) + 50px));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;border:2px solid #fff;border-radius:20px;padding:6px 18px;font:bold 18px "Trebuchet MS",sans-serif;z-index:65;pointer-events:none;transition:opacity .3s}
 .rl-ov{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(5,8,40,.74);font-family:"Trebuchet MS","Comic Sans MS",sans-serif;color:#fff;padding:16px;overflow:auto;-webkit-user-select:none;user-select:none}
 .rl-card{background:linear-gradient(160deg,#3a3f9a,#1a1e5a);border:4px solid #fff;border-radius:26px;padding:22px 26px;text-align:center;max-width:min(640px,94vw);box-shadow:0 12px 40px rgba(0,0,0,.5);animation:rlpop .3s ease-out;margin:auto}
 @keyframes rlpop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
@@ -178,13 +180,32 @@
     const pos = e => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) * W / b.width, y: (e.clientY - b.top) * H / b.height }; };
     return { cv, ctx: cv.getContext('2d'), W, H, pos };
   };
+  /* ---------- game speed (shared by every real-time game) ---------- */
+  RL.SPEEDS = [[0.7, '🐢', 'Slow'], [1, '🚶', 'Normal'], [1.3, '🐇', 'Fast'], [1.6, '🚀', 'Turbo']];
+  RL.speed = (function () { const v = +localStorage.getItem('rl_speed'); return RL.SPEEDS.some(s => s[0] === v) ? v : 1; })();
+  function speedButton() {
+    if (window.RL_NOHOME || document.querySelector('.rl-speed')) return;
+    const b = document.createElement('button'); b.className = 'rl-fab rl-speed'; b.setAttribute('aria-label', 'Game speed');
+    const show = () => { const s = RL.SPEEDS.find(x => x[0] === RL.speed) || RL.SPEEDS[1]; b.textContent = s[1]; b.title = 'Speed: ' + s[2]; return s; };
+    show(); let toast = null;
+    b.onclick = () => {
+      const i = RL.SPEEDS.findIndex(x => x[0] === RL.speed); RL.speed = RL.SPEEDS[(i + 1) % RL.SPEEDS.length][0];
+      try { localStorage.setItem('rl_speed', String(RL.speed)); } catch (e) {}
+      const s = show(); RL.sfx.tick();
+      if (toast) toast.remove(); toast = document.createElement('div'); toast.className = 'rl-toast'; toast.textContent = s[1] + ' Speed: ' + s[2]; document.body.appendChild(toast);
+      const t = toast; setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.remove(), 350); }, 1100);
+    };
+    document.body.appendChild(b);
+  }
   RL.loop = function (update, draw) {
     let last = 0, acc = 0;
     RL.paused = false;
+    speedButton();
     RL._step = n => { for (let i = 0; i < n; i++) update(); };   // lets tests fast-forward the game
     function f(t) {
       acc += Math.min(t - last, 100); last = t;
-      if (!RL.paused) { while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; } } else acc = 0;
+      const stepMs = 1000 / (60 * RL.speed);
+      if (!RL.paused) { while (acc >= stepMs) { update(); acc -= stepMs; } } else acc = 0;
       draw(); requestAnimationFrame(f);
     }
     requestAnimationFrame(t => { last = t; f(t); });
