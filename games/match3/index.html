@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Candy Match</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const N = 8, CS = 64, OX = 60, OY = 24, TY = ['🍎', '🍊', '🍋', '🍇', '🍓', '🍬'], ri = n => Math.floor(Math.random() * n);
+  let grid, phase = 'idle', timer = 0, moves = 30, score = 0, sel = null, combo = 0, swapPend = null, idleT = 0, hint = null, parts = [], floats = [], frame = 0, state = 'menu', best = 0;
+  const mk = (t, x, y, sy) => ({ t, x, y, px: OX + x * CS, py: OY + (sy !== undefined ? sy : y) * CS, dead: false, sc: 1 });
+  function types() { return grid.map(r => r.map(c => c ? c.t : -1)); }
+  function runs(T) {
+    const set = new Set();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = T[y][x]; if (t < 0) continue; let n = 1; while (x + n < N && T[y][x + n] === t) n++; if (n >= 3) for (let i = 0; i < n; i++) set.add(y * N + x + i); n = 1; while (y + n < N && T[y + n][x] === t) n++; if (n >= 3) for (let i = 0; i < n; i++) set.add((y + i) * N + x); }
+    return set;
+  }
+  function findMove() {
+    const T = types();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      const nx = x + dx, ny = y + dy; if (nx >= N || ny >= N) continue;
+      [T[y][x], T[ny][nx]] = [T[ny][nx], T[y][x]]; const ok = runs(T).size > 0; [T[y][x], T[ny][nx]] = [T[ny][nx], T[y][x]]; if (ok) return [{ x, y }, { x: nx, y: ny }];
+    } return null;
+  }
+  function fill() {
+    do {
+      const T = Array.from({ length: N }, () => Array(N).fill(0));
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let t; do { t = ri(TY.length); } while ((x >= 2 && T[y][x - 1] === t && T[y][x - 2] === t) || (y >= 2 && T[y - 1][x] === t && T[y - 2][x] === t)); T[y][x] = t; }
+      grid = T.map((r, y) => r.map((t, x) => mk(t, x, y, y - N)));
+    } while (!findMove());
+  }
+  function start() { fill(); moves = 30; score = 0; combo = 0; sel = null; swapPend = null; phase = 'moving'; parts = []; floats = []; idleT = 0; hint = null; state = 'play'; best = RL.best('match3'); }
+  function say(t, x, y) { floats.push({ t, x, y, l: 45 }); }
+  function swapCells(a, b) { const A = grid[a.y][a.x], B = grid[b.y][b.x]; grid[a.y][a.x] = B; grid[b.y][b.x] = A; A.x = b.x; A.y = b.y; B.x = a.x; B.y = a.y; }
+  function tryMove(a, b) { if (phase !== 'idle' || state !== 'play') return; swapCells(a, b); swapPend = [a, b]; phase = 'moving'; sel = null; hint = null; idleT = 0; RL.sfx.tick(); }
+  function resolve() {
+    const m = runs(types());
+    if (!m.size) { if (swapPend) { swapCells(swapPend[0], swapPend[1]); swapPend = null; RL.sfx.bad(); return; } phase = 'idle'; combo = 0; idleT = 0; if (moves <= 0) return finish(); if (!findMove()) { fill(); phase = 'moving'; say('Shuffle!', 300, 280); } return; }
+    if (swapPend) { moves--; swapPend = null; }
+    combo++; const bonus = m.size >= 5 ? 50 : m.size === 4 ? 20 : 0, pts = m.size * 10 * combo + bonus; score += pts; RL.sfx.pop(350 + combo * 80);
+    let cx = 0, cy = 0; m.forEach(i => { const t = grid[Math.floor(i / N)][i % N]; t.dead = true; cx += t.px; cy += t.py; for (let k = 0; k < 4; k++) parts.push({ x: t.px + 32, y: t.py + 32, vx: RL.rand(-3, 3), vy: RL.rand(-4, 1), l: 22 }); });
+    say((combo > 1 ? 'Combo x' + combo + '! ' : '') + '+' + pts, cx / m.size + 32, cy / m.size); phase = 'clearing'; timer = 14;
+  }
+  function collapse() {
+    for (let x = 0; x < N; x++) {
+      const col = []; for (let y = N - 1; y >= 0; y--) if (grid[y][x] && !grid[y][x].dead) col.push(grid[y][x]);
+      const k = N - col.length; for (let j = 0; j < k; j++) col.push(mk(ri(TY.length), x, 0, -1 - j));
+      col.forEach((t, i) => { t.y = N - 1 - i; t.x = x; grid[t.y][x] = t; });
+    }
+    phase = 'moving';
+  }
+  function finish() { state = 'over'; setTimeout(() => RL.over({ id: 'match3', title: 'Sweet! 🍬', sub: 'All moves used', score, thr: [1000, 2500, 4500], retry: start }), 500); }
+  function update() {
+    frame++; parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.l--; }); parts = parts.filter(p => p.l > 0); floats.forEach(f => { f.y -= 0.8; f.l--; }); floats = floats.filter(f => f.l > 0);
+    if (state !== 'play') return;
+    let moving = false;
+    grid.forEach(r => r.forEach(t => { if (!t) return; const tx = OX + t.x * CS, ty = OY + t.y * CS, dx = tx - t.px, dy = ty - t.py; if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { t.px += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(7, Math.abs(dx) * 0.25)); t.py += Math.sign(dy) * Math.min(Math.abs(dy), Math.max(8, Math.abs(dy) * 0.22)); moving = true; } else { t.px = tx; t.py = ty; } if (t.dead) t.sc = Math.max(0, t.sc - 0.08); }));
+    if (phase === 'moving' && !moving) resolve(); else if (phase === 'clearing' && --timer <= 0) collapse();
+    else if (phase === 'idle' && ++idleT === 280) hint = findMove();
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#ff9ad0'); g.addColorStop(1, '#8a3ae0'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(0,0,40,.35)'; ctx.fillRect(OX - 8, OY - 8, N * CS + 16, N * CS + 16);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { ctx.fillStyle = (x + y) % 2 ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.2)'; ctx.fillRect(OX + x * CS, OY + y * CS, CS, CS); }
+    if (state === 'menu') return;
+    if (sel) { ctx.fillStyle = 'rgba(255,255,100,.55)'; ctx.fillRect(OX + sel.x * CS, OY + sel.y * CS, CS, CS); }
+    if (hint) { const a = 0.3 + 0.3 * Math.sin(frame / 6); ctx.fillStyle = 'rgba(100,255,180,' + a + ')'; hint.forEach(h => ctx.fillRect(OX + h.x * CS, OY + h.y * CS, CS, CS)); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    grid.forEach(r => r.forEach(t => { if (!t || t.sc <= 0) return; ctx.save(); ctx.translate(t.px + CS / 2, t.py + CS / 2); ctx.scale(t.sc, t.sc); ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.beginPath(); ctx.arc(0, 0, 27, 0, 7); ctx.fill(); ctx.font = '44px serif'; ctx.fillStyle = '#000'; ctx.fillText(TY[t.t], 0, 3); ctx.restore(); }));
+    parts.forEach(p => { ctx.globalAlpha = p.l / 22; ctx.fillStyle = '#fff'; ctx.fillRect(p.x, p.y, 6, 6); }); ctx.globalAlpha = 1;
+    floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 18); txt(f.t, f.x, f.y, 24, '#fff', 'center'); }); ctx.globalAlpha = 1;
+    txt('Score', 790, 120, 26, '#ffe680', 'center'); txt(String(score), 790, 170, 56, '#fff', 'center'); txt('Moves left', 790, 260, 26, '#ffe680', 'center'); txt(String(moves), 790, 312, 56, moves <= 5 ? '#ff9a9a' : '#fff', 'center'); txt('Best ' + best, 790, 390, 22, '#fff', 'center');
+    if (frame < 260) txt('Swap neighbours to match 3 or more!', 790, 470, 20, '#fff', 'center');
+  }
+  const cellAt = q => { const x = Math.floor((q.x - OX) / CS), y = Math.floor((q.y - OY) / CS); return x >= 0 && y >= 0 && x < N && y < N ? { x, y } : null; };
+  let down = null;
+  cv.addEventListener('pointerdown', e => { const q = pos(e), c = cellAt(q); if (!c || phase !== 'idle' || state !== 'play') return; down = { c, q, done: false }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+  cv.addEventListener('pointermove', e => {
+    if (!down || down.done) return; const q = pos(e), dx = q.x - down.q.x, dy = q.y - down.q.y; if (Math.hypot(dx, dy) < 26) return; down.done = true;
+    const d = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)], b = { x: down.c.x + d[0], y: down.c.y + d[1] }; if (b.x >= 0 && b.y >= 0 && b.x < N && b.y < N) tryMove(down.c, b);
+  });
+  cv.addEventListener('pointerup', () => {
+    if (!down) return; const c = down.c, was = down.done; down = null; if (was || phase !== 'idle') return;
+    if (sel && Math.abs(sel.x - c.x) + Math.abs(sel.y - c.y) === 1) tryMove(sel, c); else sel = c; RL.sfx.tick();
+  });
+  cv.addEventListener('pointercancel', () => { down = null; });
+  fill(); RL.loop(update, draw);
+  RL.menu('🍬 Candy Match', [{ emoji: '▶', label: 'Play', val: 1, sub: '30 moves • make combos!' }], start);
+})();
+</script>
+</body></html>

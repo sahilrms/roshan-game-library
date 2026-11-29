@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Word Balloons</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#4a8ae0,#0a2a5a 80%) fixed}
+  .balloons{text-align:center;font-size:clamp(34px,7vw,56px);min-height:64px;letter-spacing:4px}
+  .hint{text-align:center;font-size:clamp(70px,16vw,120px);line-height:1.1;margin:4px 0}
+  .word{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 14px}
+  .sl{width:clamp(34px,8vw,52px);height:clamp(44px,10vw,64px);border-bottom:5px solid #fff;font-size:clamp(28px,6vw,44px);font-weight:bold;text-align:center;line-height:1.4}
+  .kb{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;max-width:760px;margin:0 auto}
+  .k{width:clamp(36px,8.5vw,56px);height:clamp(40px,9vw,54px);border-radius:12px;border:3px solid #fff;background:linear-gradient(#6a8cff,#3a56d0);color:#fff;font-weight:bold;font-size:clamp(18px,3.5vw,26px);cursor:pointer;box-shadow:0 4px 0 #25368f;touch-action:manipulation}
+  .k:active{transform:translateY(3px);box-shadow:none}
+  .k.good{background:linear-gradient(#5ae07a,#2fa84f);box-shadow:none}
+  .k.bad{background:#888;opacity:.5;box-shadow:none}
+  .hb{padding:8px 14px;border-radius:20px;border:3px solid #fff;background:rgba(255,255,255,.15);color:#fff;font-weight:bold;font-size:16px;cursor:pointer}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app'), cfg = { mode: 'balloon', cat: 'animals' };
+  const W = {
+    animals: 'CAT🐱 DOG🐶 LION🦁 TIGER🐯 ZEBRA🦓 PANDA🐼 MONKEY🐵 RABBIT🐰 HORSE🐴 SHEEP🐑 ELEPHANT🐘 GIRAFFE🦒 DOLPHIN🐬 PENGUIN🐧 TURTLE🐢 EAGLE🦅 SNAKE🐍 KOALA🐨 OWL🦉 BEAR🐻',
+    food: 'APPLE🍎 BANANA🍌 GRAPES🍇 MANGO🥭 PIZZA🍕 BURGER🍔 CAKE🍰 COOKIE🍪 BREAD🍞 CHEESE🧀 EGG🥚 ORANGE🍊 LEMON🍋 CARROT🥕 TOMATO🍅 POTATO🥔 CORN🌽 PEACH🍑 WATERMELON🍉 STRAWBERRY🍓',
+    space: 'MOON🌙 STAR⭐ SUN☀️ EARTH🌍 ROCKET🚀 ALIEN👽 PLANET🪐 COMET☄️ TELESCOPE🔭 ASTRONAUT🧑‍🚀 SATELLITE🛰️ GALAXY🌌',
+    sports: 'SOCCER⚽ BASKETBALL🏀 CRICKET🏏 TENNIS🎾 BASEBALL⚾ HOCKEY🏒 GOLF⛳ SWIMMING🏊 BOXING🥊 CYCLING🚴 TROPHY🏆 MEDAL🏅',
+    nature: 'TREE🌳 FLOWER🌸 RAINBOW🌈 MOUNTAIN⛰️ VOLCANO🌋 OCEAN🌊 DESERT🏜️ CLOUD☁️ SNOWMAN⛄ LIGHTNING⚡ FIRE🔥 ISLAND🏝️',
+    school: 'BOOK📚 PENCIL✏️ SCHOOL🏫 BACKPACK🎒 SCISSORS✂️ COMPUTER💻 CLOCK🕐 GLOBE🌐 BELL🔔 PAINT🎨 MUSIC🎵 TEACHER🧑‍🏫'
+  };
+  const parse = c => W[c].split(' ').map(s => { const m = s.match(/^[A-Z]+/)[0]; return { w: m, e: s.slice(m.length) }; });
+  function chips(id, items, key) { const box = document.getElementById(id); box.innerHTML = ''; items.forEach(([v, l]) => { const b = document.createElement('button'); b.className = 'chip' + (cfg[key] === v ? ' on' : ''); b.textContent = l; b.onclick = () => { cfg[key] = v; chips(id, items, key); RL.sfx.tick(); }; box.appendChild(b); }); }
+  function setup() {
+    app.innerHTML = '<h1>🎈 Word Balloons</h1><p class="lead">Guess the hidden word before the balloons pop!</p><div class="label">Game</div><div class="chips" id="md"></div><div class="label">Topic</div><div class="chips" id="ct"></div><button class="big" id="go">▶ Play</button>';
+    chips('md', [['balloon', '🎈 Balloon Guess'], ['bee', '🐝 Spelling Bee (hear the word)']], 'mode'); chips('ct', [['animals', '🐶 Animals'], ['food', '🍎 Food'], ['space', '🚀 Space'], ['sports', '⚽ Sports'], ['nature', '🌳 Nature'], ['school', '📚 School'], ['mix', '🎲 Mix']], 'cat');
+    document.getElementById('go').onclick = play;
+  }
+  function speak(t) { try { const u = new SpeechSynthesisUtterance(t.toLowerCase()); u.rate = 0.8; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+  function play() {
+    const pool = cfg.cat === 'mix' ? Object.keys(W).flatMap(parse) : parse(cfg.cat), words = RL.shuffle(pool).slice(0, cfg.mode === 'bee' ? 8 : 6); let wi = 0, score = 0, solved = 0, cur, guessed, wrong, over = false;
+    const bee = cfg.mode === 'bee', MAXW = bee ? 4 : 6;
+    app.innerHTML = '<div class="bar"><span id="pr"></span><span>⭐ <b id="sc">0</b></span>' + (bee ? '<button class="hb" id="hear">🔊 Hear it</button>' : '') + '</div><div class="balloons" id="bl"></div><div class="hint" id="hn"></div><div class="word" id="wd"></div><div class="kb" id="kb"></div>';
+    const $ = id => document.getElementById(id);
+    function load() {
+      cur = words[wi]; guessed = new Set(); wrong = 0; $('pr').textContent = 'Word ' + (wi + 1) + '/' + words.length; $('hn').textContent = cur.e; hud();
+      $('kb').innerHTML = ''; for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') { const b = document.createElement('button'); b.className = 'k'; b.textContent = ch; b.onclick = () => guess(ch, b); $('kb').appendChild(b); }
+      if (bee) setTimeout(() => speak(cur.w), 300);
+    }
+    function hud() { $('wd').innerHTML = cur.w.split('').map(c => '<div class="sl">' + (guessed.has(c) ? c : '') + '</div>').join(''); $('bl').textContent = '🎈'.repeat(MAXW - wrong) + '💥'.repeat(wrong); $('sc').textContent = score; }
+    function guess(ch, b) {
+      if (over || guessed.has(ch)) return; guessed.add(ch);
+      if (cur.w.includes(ch)) { b.classList.add('good'); RL.sfx.pop(500); } else { b.classList.add('bad'); wrong++; RL.sfx.bad(); }
+      hud();
+      if (cur.w.split('').every(c => guessed.has(c))) { solved++; score += 100 + (MAXW - wrong) * 25; RL.sfx.win(); if (bee) speak(cur.w); setTimeout(nextWord, 900); }
+      else if (wrong >= MAXW) { $('wd').innerHTML = cur.w.split('').map(c => '<div class="sl" style="color:#ffb0b0">' + c + '</div>').join(''); setTimeout(nextWord, 1500); }
+    }
+    function nextWord() { wi++; if (wi >= words.length) { over = true; RL.over({ id: 'hangman', title: solved >= words.length - 1 ? 'Word wizard! 🧙' : 'Nice try!', sub: solved + ' of ' + words.length + ' words', score, thr: [300, 500, 700], retry: setup }); } else load(); }
+    if (bee) $('hear').onclick = () => speak(cur.w);
+    const kh = e => { if (/^[a-z]$/i.test(e.key) && !over) { const ch = e.key.toUpperCase(), b = [...document.querySelectorAll('.k')].find(x => x.textContent === ch); if (b) guess(ch, b); } };
+    if (window.__hk) removeEventListener('keydown', window.__hk); window.__hk = kh; addEventListener('keydown', kh);
+    load();
+  }
+  setup();
+})();
+</script>
+</body></html>

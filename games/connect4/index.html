@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Connect Four</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const C = 7, RW = 6, CS = 76, OX = 214, OY = 90;
+  let b, turn, state = 'menu', mode = 'cpu', lvl = 'hard', me = 'roshan', drop = null, winCells = null, moves = 0, frame = 0, hoverCol = 3, names;
+  b = Array.from({ length: RW }, () => Array(C).fill(0));
+  function seats() { const o = me === 'roshan' ? 'aykiz' : 'roshan'; return mode === 'cpu' ? [{ k: me, n: RL.CH[me].name, cpu: false }, { k: null, e: '🤖', n: 'Computer', cpu: true }] : [{ k: 'roshan', n: 'Roshan' }, { k: 'aykiz', n: 'Aykiz' }]; }
+  function start() { b = Array.from({ length: RW }, () => Array(C).fill(0)); turn = 0; drop = null; winCells = null; moves = 0; names = seats(); state = 'play'; if (names[0].cpu) cpuMove(); }
+  const COLS = ['#2f7de1', '#e8559b'];
+  function lineWin(bd, p) { const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]]; for (let y = 0; y < RW; y++) for (let x = 0; x < C; x++) { if (bd[y][x] !== p) continue; for (const [dx, dy] of dirs) { const cells = []; for (let i = 0; i < 4; i++) { const nx = x + dx * i, ny = y + dy * i; if (nx < 0 || ny < 0 || nx >= C || ny >= RW || bd[ny][nx] !== p) break; cells.push([nx, ny]); } if (cells.length === 4) return cells; } } return null; }
+  function rowFor(bd, c) { for (let y = RW - 1; y >= 0; y--) if (!bd[y][c]) return y; return -1; }
+  function score(bd, p) {
+    let s = 0; const q = 3 - p, dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+    for (let y = 0; y < RW; y++) for (let x = 0; x < C; x++) for (const [dx, dy] of dirs) { let mine = 0, theirs = 0, ok = true; for (let i = 0; i < 4; i++) { const nx = x + dx * i, ny = y + dy * i; if (nx < 0 || ny < 0 || nx >= C || ny >= RW) { ok = false; break; } if (bd[ny][nx] === p) mine++; else if (bd[ny][nx] === q) theirs++; } if (!ok) continue; if (mine && !theirs) s += [0, 1, 5, 30][mine] || 0; if (theirs && !mine) s -= [0, 1, 6, 40][theirs] || 0; }
+    for (let y = 0; y < RW; y++) if (bd[y][3] === p) s += 4; return s;
+  }
+  function mm(bd, d, a, bt, maxP, p) {
+    if (lineWin(bd, maxP)) return 100000 + d; if (lineWin(bd, 3 - maxP)) return -100000 - d; if (d === 0) return score(bd, maxP);
+    let best = p === maxP ? -1e9 : 1e9, any = false;
+    for (const c of [3, 2, 4, 1, 5, 0, 6]) { const y = rowFor(bd, c); if (y < 0) continue; any = true; bd[y][c] = p; const v = mm(bd, d - 1, a, bt, maxP, 3 - p); bd[y][c] = 0; if (p === maxP) { best = Math.max(best, v); a = Math.max(a, v); } else { best = Math.min(best, v); bt = Math.min(bt, v); } if (bt <= a) break; }
+    return any ? best : 0;
+  }
+  function cpuMove() {
+    setTimeout(() => {
+      if (state !== 'play') return; const depth = lvl === 'hard' ? 5 : 2; let bestC = -1, bv = -1e9; const cols = RL.shuffle([3, 2, 4, 1, 5, 0, 6]);
+      if (lvl === 'easy' && Math.random() < 0.3) { const ok = cols.filter(c => rowFor(b, c) >= 0); bestC = ok[0]; }
+      else for (const c of cols) { const y = rowFor(b, c); if (y < 0) continue; b[y][c] = 2; const v = mm(b, depth - 1, -1e9, 1e9, 2, 1); b[y][c] = 0; if (v > bv) { bv = v; bestC = c; } }
+      dropIn(bestC);
+    }, 600);
+  }
+  function dropIn(c) { if (state !== 'play' || drop) return; const y = rowFor(b, c); if (y < 0) return; drop = { c, y, py: OY - 60, p: turn + 1 }; RL.sfx.tick(); }
+  function update() {
+    frame++; if (!drop) return; const ty = OY + drop.y * CS + CS / 2; drop.py += 14 + (drop.py - OY) * 0.05; if (drop.py >= ty) {
+      b[drop.y][drop.c] = drop.p; RL.sfx.pop(300 + drop.y * 60); const w = lineWin(b, drop.p); drop = null; moves++;
+      if (w) { winCells = w; state = 'over'; finish(turn); } else if (moves >= C * RW) { state = 'over'; finish(-1); } else { turn = 1 - turn; if (names[turn].cpu) cpuMove(); }
+    }
+  }
+  function finish(side) {
+    const name = side < 0 ? null : names[side].n;
+    if (mode === 'cpu') { const won = side === 0, pts = side < 0 ? 40 : won ? (lvl === 'hard' ? 200 : 100) + (42 - moves) * 3 : 10; setTimeout(() => RL.over({ id: 'connect4', title: side < 0 ? "It's a draw!" : won ? 'You win! 🎉' : 'Computer wins', sub: moves + ' discs played', score: pts, thr: [100, 180, 280], retry: start }), 1000); }
+    else { RL.sfx.win(); setTimeout(() => RL.menu(side < 0 ? "It's a draw!" : name + ' wins! 🎉', [{ emoji: '🔄', label: 'Play again', val: 1 }, { emoji: '🏠', label: 'Library', val: 2 }], v => { if (v === 1) start(); else location.href = RL.root + 'index.html'; }), 1000); }
+  }
+  function disc(x, y, p, r) {
+    const s = names[p - 1]; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(x + 2, y + 3, r, 0, 7); ctx.fill();
+    if (s.k) RL.face(ctx, s.k, x, y, r - 3); else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r - 3, 0, 7); ctx.fill(); ctx.font = (r * 1.2) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.e, x, y + 2); }
+    ctx.lineWidth = 5; ctx.strokeStyle = COLS[p - 1]; ctx.beginPath(); ctx.arc(x, y, r - 1, 0, 7); ctx.stroke();
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2a1f6a'); g.addColorStop(1, '#0a1240'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (state === 'menu') return;
+    for (let y = 0; y < RW; y++) for (let x = 0; x < C; x++) if (b[y][x]) disc(OX + x * CS + CS / 2, OY + y * CS + CS / 2, b[y][x], CS / 2 - 6);
+    if (drop) disc(OX + drop.c * CS + CS / 2, drop.py, drop.p, CS / 2 - 6);
+    ctx.fillStyle = '#2f5bd6'; ctx.beginPath(); ctx.rect(OX - 12, OY - 12, C * CS + 24, RW * CS + 24); for (let y = 0; y < RW; y++) for (let x = 0; x < C; x++) { ctx.moveTo(OX + x * CS + CS / 2 + CS / 2 - 6, OY + y * CS + CS / 2); ctx.arc(OX + x * CS + CS / 2, OY + y * CS + CS / 2, CS / 2 - 6, 0, 7, true); } ctx.fill('evenodd');
+    ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 3; ctx.strokeRect(OX - 12, OY - 12, C * CS + 24, RW * CS + 24);
+    if (winCells) winCells.forEach(([x, y]) => { ctx.strokeStyle = '#ffe680'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(OX + x * CS + CS / 2, OY + y * CS + CS / 2, CS / 2 - 2, 0, 7); ctx.stroke(); });
+    if (state === 'play' && !drop && !names[turn].cpu) { ctx.globalAlpha = 0.55; disc(OX + hoverCol * CS + CS / 2, OY - 46, turn + 1, CS / 2 - 8); ctx.globalAlpha = 1; }
+    names.forEach((s, i) => { const x = i ? 820 : 140; ctx.fillStyle = turn === i && state === 'play' ? 'rgba(255,216,74,.3)' : 'rgba(0,0,0,.3)'; ctx.fillRect(x - 70, 200, 140, 130); disc(x, 245, i + 1, 32); txt(s.n, x, 300, 20, '#fff', 'center'); });
+    txt(state === 'play' ? (names[turn].cpu ? 'Computer is thinking…' : names[turn].n + "'s turn — tap a column") : '', W / 2, 40, 24, '#ffe680', 'center');
+  }
+  const colAt = e => Math.max(0, Math.min(C - 1, Math.floor((pos(e).x - OX) / CS)));
+  cv.addEventListener('pointermove', e => { hoverCol = colAt(e); });
+  cv.addEventListener('pointerdown', e => { hoverCol = colAt(e); if (state === 'play' && !names[turn].cpu) dropIn(hoverCol); });
+  addEventListener('keydown', e => { if (e.key === 'ArrowLeft') hoverCol = Math.max(0, hoverCol - 1); if (e.key === 'ArrowRight') hoverCol = Math.min(C - 1, hoverCol + 1); if ((e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown') && state === 'play' && !names[turn].cpu) { dropIn(hoverCol); e.preventDefault(); } });
+  names = seats(); RL.loop(update, draw);
+  RL.pick(f => { me = f; RL.menu('🔴 Connect Four', [{ emoji: '🤖', label: 'Easy computer', val: 'cpu-easy', sub: '1 player' }, { emoji: '🔥', label: 'Hard computer', val: 'cpu-hard', sub: '1 player' }, { emoji: '👫', label: 'Roshan vs Aykiz', val: 'two', sub: '2 players' }], v => { mode = v === 'two' ? 'two' : 'cpu'; lvl = v === 'cpu-easy' ? 'easy' : 'hard'; start(); }, 'Get 4 in a row to win!'); }, 'Who is playing?');
+})();
+</script>
+</body></html>

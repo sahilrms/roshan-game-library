@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Minesweeper Jr.</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#5a7a8a,#0a1a2a 80%) fixed}
+  #bd{display:grid;gap:3px;margin:0 auto;padding:8px;background:rgba(0,0,0,.35);border-radius:14px;width:fit-content;touch-action:manipulation}
+  .m{display:flex;align-items:center;justify-content:center;border-radius:8px;font-weight:bold;font-size:var(--f);background:linear-gradient(#9ad0ff,#5a9ae0);color:#fff;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.3);touch-action:manipulation}
+  .m.o{background:#e8f0f8;box-shadow:none;cursor:default}
+  .m.x{background:#ff8a8a}
+  .hb{padding:8px 14px;border-radius:20px;border:3px solid #fff;background:rgba(255,255,255,.15);color:#fff;font-weight:bold;font-size:16px;cursor:pointer}
+  .hb.on{background:#ffd84a;color:#432}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app'), LV = [{ n: 8, m: 8, t: '🌱 Easy 8×8' }, { n: 10, m: 15, t: '🌿 Medium 10×10' }, { n: 12, m: 26, t: '🌳 Hard 12×12' }], cfg = { l: 0 }, NC = ['', '#2f7de1', '#2fa84f', '#e63946', '#7a2fb0', '#b8541a', '#1a9a9a', '#222', '#777']; let timer = null;
+  function setup() {
+    clearInterval(timer); app.innerHTML = '<h1>💣 Minesweeper Jr.</h1><p class="lead">Tap squares to open them. Numbers tell how many mines are touching.<br>Use 🚩 to mark mines. Open every safe square to win!</p><div class="label">How big?</div><div class="chips" id="sz"></div><button class="big" id="go">▶ Play</button>';
+    const box = document.getElementById('sz'); LV.forEach((l, i) => { const b = document.createElement('button'); b.className = 'chip' + (cfg.l === i ? ' on' : ''); b.textContent = l.t; b.onclick = () => { cfg.l = i; [...box.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); RL.sfx.tick(); }; box.appendChild(b); });
+    document.getElementById('go').onclick = play;
+  }
+  function play() {
+    const { n: N, m: M } = LV[cfg.l]; let cells = [], first = true, flagMode = false, secs = 0, flags = 0, opened = 0, done = false;
+    app.innerHTML = '<div class="bar"><span>💣 <b id="ml">' + M + '</b></span><span>⏱ <b id="tm">0</b>s</span><button class="hb" id="fm">🚩 Flag mode</button><button class="hb" id="nw">🔄</button></div><div id="bd"></div>';
+    const bd = document.getElementById('bd'), cs = Math.max(30, Math.min(58, Math.floor(Math.min((innerWidth - 50) / N, (innerHeight - 220) / N)) - 3));
+    bd.style.gridTemplateColumns = 'repeat(' + N + ',' + cs + 'px)'; bd.style.setProperty('--f', Math.round(cs * 0.5) + 'px');
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const el = document.createElement('div'); el.className = 'm'; el.style.width = el.style.height = cs + 'px'; const c = { x, y, mine: false, adj: 0, open: false, flag: false, el }; cells.push(c); bd.appendChild(el);
+      let lp = null, long = false; el.addEventListener('pointerdown', () => { long = false; lp = setTimeout(() => { long = true; toggle(c); }, 450); }); el.addEventListener('pointerup', () => { clearTimeout(lp); if (!long) tap(c); }); el.addEventListener('pointerleave', () => clearTimeout(lp)); el.addEventListener('contextmenu', e => { e.preventDefault(); toggle(c); }); }
+    const at = (x, y) => (x >= 0 && y >= 0 && x < N && y < N ? cells[y * N + x] : null), nb = c => { const o = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) { const q = at(c.x + dx, c.y + dy); if (q) o.push(q); } return o; };
+    function seed(c) { const ban = new Set([c, ...nb(c)]); RL.shuffle(cells.filter(q => !ban.has(q))).slice(0, M).forEach(q => { q.mine = true; }); cells.forEach(q => { q.adj = nb(q).filter(z => z.mine).length; }); timer = setInterval(() => { secs++; document.getElementById('tm').textContent = secs; }, 1000); }
+    function toggle(c) { if (done || c.open) return; c.flag = !c.flag; flags += c.flag ? 1 : -1; c.el.textContent = c.flag ? '🚩' : ''; document.getElementById('ml').textContent = M - flags; RL.sfx.tick(); }
+    function show(c) { c.open = true; opened++; c.el.classList.add('o'); c.el.textContent = c.adj || ''; c.el.style.color = NC[c.adj]; }
+    function tap(c) {
+      if (done) return; if (flagMode) return toggle(c); if (c.flag || c.open) return; if (first) { first = false; seed(c); }
+      if (c.mine) return lose(c); const st = [c]; while (st.length) { const q = st.pop(); if (q.open || q.flag) continue; show(q); if (!q.adj) nb(q).forEach(z => { if (!z.open && !z.mine) st.push(z); }); }
+      RL.sfx.pop(400 + opened * 4); if (opened === N * N - M) win();
+    }
+    function lose(c) { done = true; clearInterval(timer); cells.forEach(q => { if (q.mine) { q.el.classList.add('o'); q.el.textContent = '💣'; } }); c.el.classList.add('x'); RL.sfx.hit(); setTimeout(() => RL.over({ id: 'mines', title: 'Boom! 💥', sub: 'You found ' + opened + ' safe squares', score: 0, thr: [1, 2, 3], retry: play }), 900); }
+    function win() { done = true; clearInterval(timer); RL.sfx.win(); const base = [300, 600, 1000][cfg.l], score = base + Math.max(0, 300 - secs * 3); setTimeout(() => RL.over({ id: 'mines', title: 'You cleared it! 🎉', sub: secs + ' seconds', score, thr: [base + 50, base + 150, base + 250], retry: play }), 600); }
+    document.getElementById('fm').onclick = e => { flagMode = !flagMode; e.target.classList.toggle('on', flagMode); }; document.getElementById('nw').onclick = () => { clearInterval(timer); play(); };
+  }
+  setup();
+})();
+</script>
+</body></html>

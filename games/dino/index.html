@@ -52,7 +52,7 @@
     ctx.fillStyle = night ? '#6a5a4a' : '#d8b878'; ctx.fillRect(0, GY, W, H - GY); ctx.fillStyle = night ? '#4a3a2a' : '#b8985a'; ctx.fillRect(0, GY, W, 4);
     ctx.fillStyle = 'rgba(0,0,0,.15)'; for (let i = 0; i < 20; i++) ctx.fillRect(((i * 97 - dist * 8) % (W + 100) + W + 100) % (W + 100) - 50, GY + 20 + (i % 4) * 22, 22, 4);
     if (state !== 'menu') {
-      obs.forEach(o => { if (o.t === 'cac') { for (let i = 0; i < o.n; i++) { ctx.font = (o.h * 1.15) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('🌵', o.x + 14 + i * 28, GY + 6); } } else { ctx.font = '56px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(frame % 20 < 10 ? '🦅' : '🕊️', o.x + 28, o.y - 18); } });
+      ctx.fillStyle = '#000'; obs.forEach(o => { if (o.t === 'cac') { for (let i = 0; i < o.n; i++) { ctx.font = (o.h * 1.15) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('🌵', o.x + 14 + i * 28, GY + 6); } } else { ctx.font = '56px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(frame % 20 < 10 ? '🦅' : '🕊️', o.x + 28, o.y - 18); } });
       dino(); parts.forEach(p => { ctx.globalAlpha = p.l / 14; ctx.fillStyle = '#b8985a'; ctx.fillRect(p.x, p.y, 5, 5); }); ctx.globalAlpha = 1;
       txt(Math.floor(dist) + ' m', W - 20, 30, 30, night ? '#fff' : '#5a3a1a', 'right');
       if (frame < 220 && state === 'play') txt(RL.isTouch ? 'Tap TOP = jump • Hold BOTTOM = duck' : '↑ / Space = jump • ↓ = duck', W / 2, 120, 26, night ? '#fff' : '#5a3a1a', 'center');

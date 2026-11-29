@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>2048</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#ff9a3c,#5a2a0a 80%) fixed}
+  #bd{display:grid;gap:10px;margin:0 auto;padding:10px;background:#6a4a2a;border-radius:16px;touch-action:none;width:fit-content}
+  .c{display:flex;align-items:center;justify-content:center;border-radius:10px;font-weight:bold;background:rgba(255,255,255,.18);color:#fff;font-size:var(--f);transition:transform .08s}
+  .c.new{animation:pp .25s}
+  .c.mg{animation:pp .25s}
+  .row{display:flex;gap:12px;justify-content:center;margin:10px 0;flex-wrap:wrap}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app'); const cfg = { n: 4 };
+  const COL = { 2: ['#eee4da', '#776e65'], 4: ['#ede0c8', '#776e65'], 8: ['#f2b179', '#fff'], 16: ['#f59563', '#fff'], 32: ['#f67c5f', '#fff'], 64: ['#f65e3b', '#fff'], 128: ['#edcf72', '#fff'], 256: ['#edcc61', '#fff'], 512: ['#edc850', '#fff'], 1024: ['#edc53f', '#fff'], 2048: ['#edc22e', '#fff'] };
+  function setup() {
+    app.innerHTML = '<h1>🔢 2048</h1><p class="lead">Swipe to slide the tiles. Join equal numbers to make bigger ones!</p><div class="label">Board size</div><div class="chips" id="sz"></div><button class="big" id="go">▶ Play</button>';
+    const box = document.getElementById('sz');
+    [[3, '3×3 (easy)'], [4, '4×4 (classic)'], [5, '5×5 (big)']].forEach(([v, l]) => { const b = document.createElement('button'); b.className = 'chip' + (cfg.n === v ? ' on' : ''); b.textContent = l; b.onclick = () => { cfg.n = v; [...box.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); RL.sfx.tick(); }; box.appendChild(b); });
+    document.getElementById('go').onclick = play;
+  }
+  function play() {
+    const N = cfg.n; let g = Array.from({ length: N }, () => Array(N).fill(0)), score = 0, over = false, won = false, newPos = null, merged = new Set();
+    app.innerHTML = '<div class="bar"><span>⭐ <b id="sc">0</b></span><span>🏆 Best <b id="bs">' + RL.best('g2048') + '</b></span><button class="chip" id="nw" style="padding:6px 14px;font-size:16px">🔄 New</button></div><div id="bd"></div><p class="lead" style="margin-top:12px">Swipe or use the arrow keys</p>';
+    const bd = document.getElementById('bd'), cs = Math.max(52, Math.min(110, Math.floor(Math.min((innerWidth - 60) / N, (innerHeight - 250) / N)) - 10));
+    bd.style.gridTemplateColumns = 'repeat(' + N + ',' + cs + 'px)'; bd.style.setProperty('--f', Math.round(cs * 0.36) + 'px');
+    function add() { const e = []; g.forEach((r, y) => r.forEach((v, x) => { if (!v) e.push([x, y]); })); if (!e.length) return; const [x, y] = e[Math.floor(Math.random() * e.length)]; g[y][x] = Math.random() < 0.9 ? 2 : 4; newPos = x + ',' + y; }
+    function render() {
+      bd.innerHTML = ''; g.forEach((r, y) => r.forEach((v, x) => { const c = document.createElement('div'); c.className = 'c' + (newPos === x + ',' + y ? ' new' : '') + (merged.has(x + ',' + y) ? ' mg' : ''); c.style.width = c.style.height = cs + 'px'; if (v) { const k = COL[v] || ['#3c3a32', '#fff']; c.style.background = k[0]; c.style.color = k[1]; c.textContent = v; if (v >= 1024) c.style.fontSize = Math.round(cs * 0.28) + 'px'; } bd.appendChild(c); }));
+      document.getElementById('sc').textContent = score;
+    }
+    function slide(line) { const a = line.filter(v => v); const out = []; for (let i = 0; i < a.length; i++) { if (a[i] === a[i + 1]) { out.push(a[i] * 2); score += a[i] * 2; if (a[i] * 2 === 2048 && !won) won = true; i++; } else out.push(a[i]); } while (out.length < N) out.push(0); return out; }
+    function move(d) {
+      if (over) return; const before = JSON.stringify(g), old = g.map(r => r.slice());
+      for (let i = 0; i < N; i++) {
+        let line = d === 'l' || d === 'r' ? g[i].slice() : g.map(r => r[i]); if (d === 'r' || d === 'd') line.reverse(); line = slide(line); if (d === 'r' || d === 'd') line.reverse();
+        if (d === 'l' || d === 'r') g[i] = line; else line.forEach((v, y) => { g[y][i] = v; });
+      }
+      if (JSON.stringify(g) === before) return; merged = new Set(); g.forEach((r, y) => r.forEach((v, x) => { if (v && v !== old[y][x] && v > 2) merged.add(x + ',' + y); })); RL.sfx.pop(300 + Math.max(...g.flat()) / 4); add(); render();
+      if (won && !over) { won = 'shown'; }
+      if (!canMove()) { over = true; RL.sfx.lose(); setTimeout(() => RL.over({ id: 'g2048', title: Math.max(...g.flat()) >= 2048 ? 'You made 2048! 🏆' : 'No more moves', sub: 'Biggest tile: ' + Math.max(...g.flat()), score, thr: [2000, 6000, 15000], retry: play }), 500); }
+    }
+    function canMove() { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (!g[y][x]) return true; if (x + 1 < N && g[y][x] === g[y][x + 1]) return true; if (y + 1 < N && g[y][x] === g[y + 1][x]) return true; } return false; }
+    add(); add(); render();
+    let sx = 0, sy = 0, down = false, done = false;
+    bd.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; down = true; done = false; try { bd.setPointerCapture(e.pointerId); } catch (x) {} });
+    bd.addEventListener('pointermove', e => { if (!down || done) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) < 28) return; done = true; move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u')); });
+    ['pointerup', 'pointercancel'].forEach(t => bd.addEventListener(t, () => { down = false; }));
+    const kh = e => { const m = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', a: 'l', d: 'r', w: 'u', s: 'd' }[e.key]; if (m) { move(m); e.preventDefault(); } };
+    window.__k2048 && removeEventListener('keydown', window.__k2048); window.__k2048 = kh; addEventListener('keydown', kh);
+    document.getElementById('nw').onclick = play;
+  }
+  setup();
+})();
+</script>
+</body></html>
