@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Snakes &amp; Ladders</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const BX = 20, BY = 20, CS = 52, ri = n => Math.floor(Math.random() * n), lerp = (a, b, t) => a + (b - a) * t;
+  const LAD = { 2: 38, 7: 14, 8: 31, 15: 26, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 78: 98, 87: 94 };
+  const SNK = { 16: 6, 46: 25, 49: 11, 62: 19, 64: 60, 74: 53, 89: 68, 92: 88, 95: 75, 99: 80 };
+  const JUMP = Object.assign({}, LAD, SNK);
+  const SCOL = ['#2fa84f', '#e6a800', '#9a4be0', '#e63946', '#2f9ab0', '#ff7a3c', '#6a8a2f', '#c4521a', '#4a6cd0', '#d63a8a'];
+  const TCOL = ['#2f7de1', '#e8559b', '#2fa84f', '#ff9a3c'];
+
+  function cellXY(n) {
+    n = Math.max(1, n) - 1; const row = Math.floor(n / 10), col = n % 10, c = row % 2 === 0 ? col : 9 - col;
+    return { x: BX + c * CS + CS / 2, y: BY + (9 - row) * CS + CS / 2 };
+  }
+
+  /* ---- pre-rendered board ---- */
+  const boardImg = document.createElement('canvas'); boardImg.width = 10 * CS + 40; boardImg.height = 10 * CS + 40;
+  (function drawBoard() {
+    const g = boardImg.getContext('2d'); g.translate(-BX + 20, -BY + 20);
+    g.fillStyle = '#7a4a1a'; g.fillRect(BX - 12, BY - 12, 10 * CS + 24, 10 * CS + 24);
+    for (let n = 1; n <= 100; n++) {
+      const p = cellXY(n), x = p.x - CS / 2, y = p.y - CS / 2, r = Math.floor((n - 1) / 10), c = (n - 1) % 10;
+      g.fillStyle = (r + c) % 2 ? '#ffe9a8' : '#bfe9ff'; if (n === 100) g.fillStyle = '#ffd84a'; if (n === 1) g.fillStyle = '#b8f0b0';
+      g.fillRect(x, y, CS, CS); g.strokeStyle = 'rgba(0,0,0,.15)'; g.strokeRect(x, y, CS, CS);
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.font = 'bold 12px "Trebuchet MS",sans-serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(n === 100 ? '🏆' : n === 1 ? 'START' : n, x + 3, y + 2);
+    }
+    // ladders
+    Object.keys(LAD).forEach(k => {
+      const a = cellXY(+k), b = cellXY(LAD[k]), dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), nx = -dy / L * 8, ny = dx / L * 8;
+      g.lineCap = 'round'; g.strokeStyle = '#7a4a1a'; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(a.x + nx, a.y + ny); g.lineTo(b.x + nx, b.y + ny); g.moveTo(a.x - nx, a.y - ny); g.lineTo(b.x - nx, b.y - ny); g.stroke();
+      g.strokeStyle = '#c98a40'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(a.x + nx, a.y + ny); g.lineTo(b.x + nx, b.y + ny); g.moveTo(a.x - nx, a.y - ny); g.lineTo(b.x - nx, b.y - ny); g.stroke();
+      g.lineWidth = 4; g.strokeStyle = '#a8682a';
+      for (let d = 14; d < L - 6; d += 16) { const t = d / L, cx = a.x + dx * t, cy = a.y + dy * t; g.beginPath(); g.moveTo(cx + nx, cy + ny); g.lineTo(cx - nx, cy - ny); g.stroke(); }
+    });
+    // snakes
+    Object.keys(SNK).forEach((k, si) => {
+      const a = cellXY(+k), b = cellXY(SNK[k]), dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, col = SCOL[si % SCOL.length];
+      const pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40, w = Math.sin(t * Math.PI * 3.2) * 16 * Math.min(1, t * 4); pts.push([a.x + dx * t + nx * w, a.y + dy * t + ny * w, 11 * (1 - t * 0.75)]); }
+      for (let i = pts.length - 1; i >= 0; i--) { g.fillStyle = i % 4 < 2 ? col : 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(pts[i][0], pts[i][1], pts[i][2], 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(pts[i][0], pts[i][1], pts[i][2] - 2.5, 0, 7); g.fill(); }
+      g.fillStyle = col; g.beginPath(); g.arc(a.x, a.y, 14, 0, 7); g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(a.x - 5, a.y - 3, 4.5, 0, 7); g.arc(a.x + 5, a.y - 3, 4.5, 0, 7); g.fill();
+      g.fillStyle = '#111'; g.beginPath(); g.arc(a.x - 5, a.y - 3, 2, 0, 7); g.arc(a.x + 5, a.y - 3, 2, 0, 7); g.fill();
+      g.strokeStyle = '#e63946'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(a.x, a.y + 8); g.lineTo(a.x, a.y + 16); g.lineTo(a.x - 3, a.y + 20); g.moveTo(a.x, a.y + 16); g.lineTo(a.x + 3, a.y + 20); g.stroke();
+    });
+  })();
+
+  /* ---- game state ---- */
+  let state = 'menu', P = [], cur = 0, st = 'wait', dice = 1, rollT = 0, mv = null, slide = null, cpuT = 0, turns = 0, msg = '', msgT = 0, frame = 0, mode = 'cpu', face = 'roshan', winner = -1, extra = false;
+  function mkPlayers(m, f) {
+    const R = { n: 'Roshan', k: 'roshan' }, A = { n: 'Aykiz', k: 'aykiz' };
+    const human = f === 'roshan' ? R : A, other = f === 'roshan' ? A : R;
+    if (m === 'cpu') return [{ ...human, cpu: false }, { n: 'Computer', e: '🤖', cpu: true }];
+    if (m === 'two') return [{ ...R, cpu: false }, { ...A, cpu: false }];
+    return [{ ...R, cpu: false }, { ...A, cpu: false }, { n: 'Robo', e: '🤖', cpu: true }, { n: 'Alien', e: '👾', cpu: true }];
+  }
+  function start() { P = mkPlayers(mode, face).map(p => ({ ...p, pos: 0, prev: 0 })); cur = 0; st = 'wait'; dice = 1; turns = 0; winner = -1; msg = ''; mv = null; slide = null; state = 'play'; startTurn(); }
+  function startTurn() { st = 'wait'; if (P[cur].cpu) cpuT = 50; msg = P[cur].n + (P[cur].cpu ? ' is thinking…' : ', tap the dice!'); msgT = 9999; }
+  function roll() { if (state !== 'play' || st !== 'wait') return; st = 'rolling'; rollT = 34; msg = ''; }
+  function endTurn(again) { if (!again) cur = (cur + 1) % P.length; startTurn(); }
+  function afterRoll() {
+    const p = P[cur]; turns++;
+    if (p.pos + dice > 100) { msg = 'Need an exact number! 😅'; msgT = 70; st = 'pause'; cpuT = 60; extra = false; return; }
+    const path = []; for (let i = 1; i <= dice; i++) path.push(p.pos + i);
+    mv = { path, i: 0, f: 0 }; st = 'moving'; p.prev = p.pos;
+  }
+  function land() {
+    const p = P[cur], to = JUMP[p.pos];
+    if (to) {
+      slide = { from: p.pos, to, t: 0 }; st = 'slide';
+      if (to > p.pos) { msg = '🪜 Ladder! Up you go!'; [523, 659, 784, 1047].forEach((f, i) => RL.beep(f, 0.12, 'triangle', 0.08, null, i * 0.08)); }
+      else { msg = '🐍 Oh no, a snake!'; RL.beep(700, 0.6, 'sawtooth', 0.07, 120); }
+      msgT = 90;
+    } else finishMove();
+  }
+  function finishMove() {
+    const p = P[cur];
+    if (p.pos === 100) { winner = cur; st = 'over'; end(); return; }
+    st = 'pause'; extra = dice === 6; if (extra) { msg = '🎲 A six! Roll again!'; msgT = 70; } cpuT = extra ? 55 : 28;
+  }
+  function end() {
+    state = 'over'; const w = P[winner];
+    const score = w.cpu ? 30 : Math.max(60, 320 - turns * 2);
+    const humans = P.filter(p => !p.cpu).length;
+    setTimeout(() => RL.over({ id: 'snakes', title: w.cpu ? w.n + ' wins! 🤖' : w.n + ' wins! 🎉', sub: humans > 1 && !w.cpu ? 'Great game!' : (w.cpu ? 'Better luck next time!' : 'You reached 100!'), score, thr: [100, 180, 240], retry: start }), 700);
+  }
+
+  function update() {
+    frame++; if (msgT > 0 && msgT < 9999) msgT--;
+    if (state !== 'play') return;
+    if (st === 'wait' && P[cur].cpu && --cpuT <= 0) roll();
+    else if (st === 'rolling') { rollT--; if (rollT % 4 === 0) { dice = 1 + ri(6); RL.sfx.tick(); } if (rollT <= 0) { dice = 1 + ri(6); afterRoll(); } }
+    else if (st === 'moving') {
+      mv.f++;
+      if (mv.f >= 10) { mv.f = 0; const p = P[cur]; p.prev = p.pos; p.pos = mv.path[mv.i]; mv.i++; RL.sfx.pop(420 + mv.i * 40); if (mv.i >= mv.path.length) { mv = null; land(); } }
+    } else if (st === 'slide') { slide.t++; if (slide.t >= 46) { P[cur].pos = slide.to; P[cur].prev = slide.to; slide = null; finishMove(); } }
+    else if (st === 'pause') { if (--cpuT <= 0) endTurn(extra); }
+  }
+
+  function tokenXY(i) {
+    const p = P[i]; let a = cellXY(p.pos), hop = 0;
+    if (i === cur && st === 'moving' && mv) { const f = mv.f / 10, b = cellXY(p.prev), c = cellXY(p.pos === p.prev ? mv.path[mv.i] : p.pos); const nx = cellXY(mv.path[mv.i]); a = { x: lerp(b.x, nx.x, f), y: lerp(b.y, nx.y, f) }; hop = Math.sin(f * Math.PI) * 14; }
+    else if (i === cur && st === 'slide' && slide) { const t = Math.min(1, slide.t / 46), e = t * t * (3 - 2 * t), s = cellXY(slide.from), d = cellXY(slide.to); a = { x: lerp(s.x, d.x, e), y: lerp(s.y, d.y, e) }; }
+    else if (p.pos === 0) { const s = cellXY(1); a = { x: s.x - 12 + (i % 2) * 24, y: s.y + 8 + Math.floor(i / 2) * 14 }; }
+    return { x: a.x, y: a.y - hop };
+  }
+  function die(x, y, s, v, rot) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s / 2 + 5, -s / 2 + 7, s, s);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-s / 2, -s / 2, s, s, s * 0.16) : ctx.rect(-s / 2, -s / 2, s, s); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#333'; ctx.stroke();
+    const o = s * 0.26, pp = { 1: [[0, 0]], 2: [[-o, -o], [o, o]], 3: [[-o, -o], [0, 0], [o, o]], 4: [[-o, -o], [o, -o], [-o, o], [o, o]], 5: [[-o, -o], [o, -o], [0, 0], [-o, o], [o, o]], 6: [[-o, -o], [o, -o], [-o, 0], [o, 0], [-o, o], [o, o]] };
+    ctx.fillStyle = v === 1 ? '#e63946' : '#222'; pp[v].forEach(([px, py]) => { ctx.beginPath(); ctx.arc(px, py, s * 0.09, 0, 7); ctx.fill(); });
+    ctx.restore();
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function drawToken(i, x, y, r) {
+    const p = P[i]; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + r + 3, r, r * 0.35, 0, 0, 7); ctx.fill();
+    if (p.k) RL.face(ctx, p.k, x, y, r); else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.font = (r * 1.4) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.e, x, y + 2); }
+    ctx.lineWidth = 4; ctx.strokeStyle = TCOL[i]; ctx.beginPath(); ctx.arc(x, y, r + 1, 0, 7); ctx.stroke();
+  }
+
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2a1f6a'); g.addColorStop(1, '#0a1240'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(boardImg, BX - 20, BY - 20);
+    if (state === 'menu') return;
+    // tokens (other players first, current on top)
+    const order = P.map((_, i) => i).sort((a, b) => (a === cur) - (b === cur));
+    const same = {}; P.forEach((p, i) => { same[p.pos] = (same[p.pos] || 0) + 1; });
+    const seen = {};
+    order.forEach(i => {
+      const t = tokenXY(i); let ox = 0; if (P[i].pos > 0 && same[P[i].pos] > 1 && !(i === cur && (st === 'moving' || st === 'slide'))) { seen[P[i].pos] = (seen[P[i].pos] || 0); ox = (seen[P[i].pos]++ - (same[P[i].pos] - 1) / 2) * 15; }
+      drawToken(i, t.x + ox, t.y, 15);
+    });
+    // side panel
+    const px = 600;
+    txt('Snakes & Ladders', px + 170, 36, 30, '#ffd84a', 'center');
+    P.forEach((p, i) => {
+      const y = 92 + i * 56; ctx.fillStyle = i === cur && state === 'play' ? 'rgba(255,216,74,.28)' : 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px, y - 24, 340, 48, 14) : ctx.rect(px, y - 24, 340, 48); ctx.fill();
+      drawToken(i, px + 30, y, 16); txt(p.n, px + 60, y - 6, 20, '#fff'); txt(p.pos === 0 ? 'At the start' : 'Square ' + p.pos, px + 60, y + 14, 15, '#cfe', 'left');
+    });
+    const dy = 340;
+    die(px + 170, dy, 120, dice, st === 'rolling' ? Math.sin(frame / 2) * 0.35 : 0);
+    if (state === 'play') {
+      if (msg) txt(msg, px + 170, 450, 22, '#fff', 'center');
+      if (st === 'wait' && !P[cur].cpu) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(frame / 8); txt('👆 TAP THE DICE', px + 170, 500, 24, '#ffe680', 'center'); ctx.globalAlpha = 1; }
+    }
+  }
+
+  cv.addEventListener('pointerdown', e => {
+    const q = pos(e); if (state !== 'play' || P[cur].cpu) return;
+    if (q.x > 560) roll();   // tapping the panel (dice) rolls
+  });
+  addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && state === 'play' && !P[cur].cpu) { roll(); e.preventDefault(); } });
+  RL.loop(update, draw);
+  RL.pick(f => { face = f; RL.menu('🐍 Snakes & Ladders', [
+    { emoji: '🤖', label: 'Play the computer', val: 'cpu', sub: '1 player' },
+    { emoji: '👫', label: 'Roshan vs Aykiz', val: 'two', sub: '2 players' },
+    { emoji: '🎉', label: 'Everyone plays!', val: 'four', sub: 'Roshan, Aykiz + 2 computers' }
+  ], m => { mode = m; start(); }, 'First to square 100 wins. A six gives another turn!'); }, 'Who is playing?');
+})();
+</script>
+</body></html>

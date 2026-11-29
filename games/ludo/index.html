@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ludo</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const CS = 36, BX = 20, BY = 10, ri = n => Math.floor(Math.random() * n);
+  const COL = ['#e63946', '#2fa84f', '#f2b800', '#2f7de1'], LIGHT = ['#ffb8bf', '#a8e6b4', '#ffe68a', '#a8caff'], CNAME = ['Red', 'Green', 'Yellow', 'Blue'];
+  const START = [0, 13, 26, 39], SAFE = new Set([0, 13, 26, 39, 8, 21, 34, 47]);
+
+  const RING = []; (function () {
+    for (let c = 1; c <= 5; c++) RING.push([c, 6]); for (let y = 5; y >= 0; y--) RING.push([6, y]); RING.push([7, 0]); RING.push([8, 0]);
+    for (let y = 1; y <= 5; y++) RING.push([8, y]); for (let c = 9; c <= 14; c++) RING.push([c, 6]); RING.push([14, 7]); RING.push([14, 8]);
+    for (let c = 13; c >= 9; c--) RING.push([c, 8]); for (let y = 9; y <= 14; y++) RING.push([8, y]); RING.push([7, 14]); RING.push([6, 14]);
+    for (let y = 13; y >= 9; y--) RING.push([6, y]); for (let c = 5; c >= 0; c--) RING.push([c, 8]); RING.push([0, 7]); RING.push([0, 6]);
+  })();
+  const HOMECELL = (s, p) => s === 0 ? [p - 50, 7] : s === 1 ? [7, p - 50] : s === 2 ? [64 - p, 7] : [7, 64 - p];
+  const BASE0 = [[0, 0], [9, 0], [9, 9], [0, 9]], SPOT = [[1.5, 1.5], [4.5, 1.5], [1.5, 4.5], [4.5, 4.5]];
+  const GOALOFF = [[-0.6, 0], [0, -0.6], [0.6, 0], [0, 0.6]];
+  const U = (cx, cy) => ({ x: BX + cx * CS, y: BY + cy * CS });   // cell units -> pixels
+
+  /* ---- pre-rendered board ---- */
+  const boardImg = document.createElement('canvas'); boardImg.width = 15 * CS; boardImg.height = 15 * CS;
+  (function () {
+    const g = boardImg.getContext('2d'); g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 15 * CS, 15 * CS);
+    for (let s = 0; s < 4; s++) {
+      const [ox, oy] = BASE0[s]; g.fillStyle = COL[s]; g.fillRect(ox * CS, oy * CS, 6 * CS, 6 * CS);
+      g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect((ox + 0.9) * CS, (oy + 0.9) * CS, 4.2 * CS, 4.2 * CS, 18) : g.rect((ox + 0.9) * CS, (oy + 0.9) * CS, 4.2 * CS, 4.2 * CS); g.fill();
+      SPOT.forEach(([sx, sy]) => { g.fillStyle = LIGHT[s]; g.strokeStyle = COL[s]; g.lineWidth = 3; g.beginPath(); g.arc((ox + sx) * CS, (oy + sy) * CS, CS * 0.46, 0, 7); g.fill(); g.stroke(); });
+    }
+    const cell = (c, r, fill) => { g.fillStyle = fill; g.fillRect(c * CS, r * CS, CS, CS); g.strokeStyle = '#8a8a8a'; g.lineWidth = 1; g.strokeRect(c * CS + 0.5, r * CS + 0.5, CS - 1, CS - 1); };
+    RING.forEach(([c, r]) => cell(c, r, '#fff'));
+    for (let s = 0; s < 4; s++) { for (let p = 51; p <= 55; p++) { const [c, r] = HOMECELL(s, p); cell(c, r, COL[s]); } const [c, r] = RING[START[s]]; cell(c, r, COL[s]); }
+    const star = (c, r, col) => { g.fillStyle = col; g.font = (CS * 0.7) + 'px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', (c + 0.5) * CS, (r + 0.55) * CS); };
+    [8, 21, 34, 47].forEach(i => star(RING[i][0], RING[i][1], '#888'));
+    [0, 13, 26, 39].forEach((i, s) => star(RING[i][0], RING[i][1], '#fff'));
+    // centre triangles
+    const tri = (pts, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(pts[0][0] * CS, pts[0][1] * CS); pts.slice(1).forEach(p => g.lineTo(p[0] * CS, p[1] * CS)); g.closePath(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); };
+    tri([[6, 6], [6, 9], [7.5, 7.5]], COL[0]); tri([[6, 6], [9, 6], [7.5, 7.5]], COL[1]); tri([[9, 6], [9, 9], [7.5, 7.5]], COL[2]); tri([[6, 9], [9, 9], [7.5, 7.5]], COL[3]);
+  })();
+
+  /* ---- game state ---- */
+  let state = 'menu', S = [], cur = 0, st = 'roll', dice = 1, rollT = 0, mvT = null, cpuT = 0, msg = '', frame = 0, mode = 'cpu', face = 'roshan', movable = [], lastCap = 0, sixes = 0;
+  function mkSeats(m, f) {
+    const R = { n: 'Roshan', k: 'roshan' }, A = { n: 'Aykiz', k: 'aykiz' }, human = f === 'roshan' ? R : A;
+    const seat = (si, p, cpu) => ({ si, ...p, cpu, t: [{ p: -1 }, { p: -1 }, { p: -1 }, { p: -1 }], caps: 0 });
+    if (m === 'cpu') return [seat(0, human, false), seat(2, { n: 'Computer', e: '🤖' }, true)];
+    if (m === 'two') return [seat(0, R, false), seat(2, A, false)];
+    if (m === 'cpu3') return [seat(0, human, false), seat(1, { n: 'Robo', e: '🤖' }, true), seat(2, { n: 'Alien', e: '👾' }, true), seat(3, { n: 'Bot', e: '🐙' }, true)];
+    return [seat(0, R, false), seat(1, { n: 'Robo', e: '🤖' }, true), seat(2, A, false), seat(3, { n: 'Alien', e: '👾' }, true)];
+  }
+  function start() { S = mkSeats(mode, face); cur = 0; sixes = 0; state = 'play'; newTurn(); }
+  function newTurn() { st = 'roll'; movable = []; msg = S[cur].n + (S[cur].cpu ? ' is thinking…' : ', tap the dice!'); if (S[cur].cpu) cpuT = 50; }
+  function roll() { if (state !== 'play' || st !== 'roll') return; st = 'rolling'; rollT = 32; msg = ''; }
+  function canMove(t, d) { return t.p === -1 ? d === 6 : t.p + d <= 56; }
+  function afterRoll() {
+    const sc = S[cur]; movable = []; sc.t.forEach((t, i) => { if (canMove(t, dice)) movable.push(i); });
+    if (!movable.length) { msg = 'No move 😕'; st = 'pause'; cpuT = 50; lastCap = 0; extraTurn = false; return; }
+    if (movable.length === 1) { st = 'auto'; cpuT = sc.cpu ? 40 : 28; return; }
+    if (sc.cpu) { st = 'cpupick'; cpuT = 45; } else { st = 'pick'; msg = 'Tap a glowing token!'; }
+  }
+  let extraTurn = false;
+  function aiPick() {
+    const sc = S[cur]; let best = movable[0], bs = -1e9;
+    movable.forEach(ti => {
+      const t = sc.t[ti], np = t.p === -1 ? 0 : t.p + dice; let s = Math.random() * 3;
+      if (np === 56) s += 100; if (t.p === -1) s += 50; else s += np * 0.5;
+      if (np <= 50) { const idx = (START[sc.si] + np) % 52; if (SAFE.has(idx)) s += 15; else if (opponentsAt(idx).length) s += 80; }
+      if (t.p >= 0 && t.p <= 50 && !SAFE.has((START[sc.si] + t.p) % 52)) s += 4;
+      if (s > bs) { bs = s; best = ti; }
+    });
+    return best;
+  }
+  function opponentsAt(idx) {
+    const out = []; S.forEach((o, oi) => { if (oi === cur) return; o.t.forEach(t => { if (t.p >= 0 && t.p <= 50 && (START[o.si] + t.p) % 52 === idx) out.push(t); }); }); return out;
+  }
+  function doMove(ti) {
+    const t = S[cur].t[ti]; st = 'move'; movable = [];
+    mvT = { ti, steps: t.p === -1 ? 1 : dice, f: 0 };
+  }
+  function finishMove() {
+    const sc = S[cur], t = sc.t[mvT.ti]; let cap = false;
+    if (t.p >= 0 && t.p <= 50) { const idx = (START[sc.si] + t.p) % 52; if (!SAFE.has(idx)) { opponentsAt(idx).forEach(o => { o.p = -1; cap = true; }); if (cap) { sc.caps++; msg = '💥 ' + sc.n + ' sent a token home!'; RL.sfx.hit(); } } }
+    mvT = null;
+    if (sc.t.every(x => x.p === 56)) { st = 'over'; return win(); }
+    const home = t.p === 56; if (home) { msg = '🏠 One token is home!'; RL.sfx.win(); }
+    extraTurn = dice === 6 || cap || home; if (dice === 6 && !cap && !home) msg = '🎲 A six! Roll again!';
+    st = 'pause'; cpuT = extraTurn ? 45 : 22;
+  }
+  function win() {
+    state = 'over'; const w = S[cur], humans = S.filter(s => !s.cpu).length;
+    const score = w.cpu ? (humans === 1 ? 20 : 0) : 150 + w.caps * 25;
+    setTimeout(() => RL.over({ id: 'ludo', title: w.cpu ? w.n + ' wins! 🤖' : w.n + ' wins! 🎉', sub: w.caps ? 'Captures: ' + w.caps : 'All four tokens are home!', score, thr: [100, 175, 250], retry: start }), 800);
+  }
+  function update() {
+    frame++; if (state !== 'play') return;
+    if (st === 'roll' && S[cur].cpu && --cpuT <= 0) roll();
+    else if (st === 'rolling') { rollT--; if (rollT % 4 === 0) { dice = 1 + ri(6); RL.sfx.tick(); } if (rollT <= 0) { dice = 1 + ri(6); afterRoll(); } }
+    else if (st === 'auto' && --cpuT <= 0) doMove(movable[0]);
+    else if (st === 'cpupick' && --cpuT <= 0) doMove(aiPick());
+    else if (st === 'move') {
+      mvT.f++;
+      if (mvT.f >= 7) { mvT.f = 0; const t = S[cur].t[mvT.ti]; t.p++; mvT.steps--; RL.sfx.pop(380 + (t.p % 12) * 25); if (mvT.steps <= 0) finishMove(); }
+    } else if (st === 'pause' && --cpuT <= 0) { if (!extraTurn) cur = (cur + 1) % S.length; newTurn(); }
+  }
+
+  function tokUnits(si, t, ti) {
+    if (t.p === -1) { const [ox, oy] = BASE0[si], [sx, sy] = SPOT[ti]; return [ox + sx, oy + sy]; }
+    if (t.p <= 50) { const [c, r] = RING[(START[si] + t.p) % 52]; return [c + 0.5, r + 0.5]; }
+    if (t.p <= 55) { const [c, r] = HOMECELL(si, t.p); return [c + 0.5, r + 0.5]; }
+    return [7.5 + GOALOFF[si][0], 7.5 + GOALOFF[si][1]];
+  }
+  function die(x, y, s, v, rot) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s / 2 + 5, -s / 2 + 7, s, s);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-s / 2, -s / 2, s, s, s * 0.16) : ctx.rect(-s / 2, -s / 2, s, s); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#333'; ctx.stroke();
+    const o = s * 0.26, pp = { 1: [[0, 0]], 2: [[-o, -o], [o, o]], 3: [[-o, -o], [0, 0], [o, o]], 4: [[-o, -o], [o, -o], [-o, o], [o, o]], 5: [[-o, -o], [o, -o], [0, 0], [-o, o], [o, o]], 6: [[-o, -o], [o, -o], [-o, 0], [o, 0], [-o, o], [o, o]] };
+    ctx.fillStyle = v === 1 ? '#e63946' : '#222'; pp[v].forEach(([px, py]) => { ctx.beginPath(); ctx.arc(px, py, s * 0.09, 0, 7); ctx.fill(); });
+    ctx.restore();
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function drawTok(seat, x, y, r, glow) {
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r, r * 0.35, 0, 0, 7); ctx.fill();
+    if (glow) { ctx.fillStyle = 'rgba(255,255,100,' + (0.35 + 0.3 * Math.sin(frame / 5)) + ')'; ctx.beginPath(); ctx.arc(x, y, r + 7, 0, 7); ctx.fill(); }
+    if (seat.k) RL.face(ctx, seat.k, x, y, r); else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.font = (r * 1.3) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(seat.e, x, y + 2); }
+    ctx.lineWidth = 4; ctx.strokeStyle = COL[seat.si]; ctx.beginPath(); ctx.arc(x, y, r + 1, 0, 7); ctx.stroke();
+  }
+
+  let hit = [];
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2a1f6a'); g.addColorStop(1, '#0a1240'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff'; ctx.fillRect(BX - 5, BY - 5, 15 * CS + 10, 15 * CS + 10); ctx.drawImage(boardImg, BX, BY);
+    if (state === 'menu') return;
+    // gather tokens + stack offsets
+    const items = []; S.forEach((sc, k) => sc.t.forEach((t, ti) => { const u = tokUnits(sc.si, t, ti); items.push({ k, ti, sc, t, ux: u[0], uy: u[1] }); }));
+    const groups = {}; items.forEach(it => { if (it.t.p >= 0 && it.t.p < 56) { const key = it.ux + ',' + it.uy; (groups[key] = groups[key] || []).push(it); } });
+    Object.values(groups).forEach(gr => { if (gr.length > 1) gr.forEach((it, i) => { it.ox = (i - (gr.length - 1) / 2) * 0.32; it.small = true; }); });
+    hit = [];
+    items.sort((a, b) => ((a.k === cur && a.ti === (mvT ? mvT.ti : -1)) ? 1 : 0) - ((b.k === cur && b.ti === (mvT ? mvT.ti : -1)) ? 1 : 0));
+    items.forEach(it => {
+      const p = U(it.ux + (it.ox || 0), it.uy), r = it.small ? CS * 0.3 : CS * 0.38, moving = mvT && it.k === cur && it.ti === mvT.ti;
+      const glow = it.k === cur && (st === 'pick') && movable.includes(it.ti);
+      const hop = moving ? Math.sin(mvT.f / 7 * Math.PI) * 9 : 0;
+      drawTok(it.sc, p.x, p.y - hop, r, glow); if (glow) hit.push({ ti: it.ti, x: p.x, y: p.y, r: r + 10 });
+    });
+    // panel
+    const px = 600;
+    txt('Ludo', px + 170, 34, 34, '#ffd84a', 'center');
+    S.forEach((sc, k) => {
+      const y = 86 + k * 52, done = sc.t.filter(t => t.p === 56).length;
+      ctx.fillStyle = k === cur && state === 'play' ? 'rgba(255,216,74,.28)' : 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px, y - 22, 340, 44, 14) : ctx.rect(px, y - 22, 340, 44); ctx.fill();
+      drawTok(sc, px + 28, y, 15, false); txt(sc.n, px + 56, y - 7, 19, '#fff'); txt(CNAME[sc.si] + ' • 🏠 ' + done + '/4', px + 56, y + 13, 14, '#cfe');
+    });
+    const dy = 345;
+    die(px + 170, dy, 110, dice, st === 'rolling' ? Math.sin(frame / 2) * 0.35 : 0);
+    if (state === 'play') {
+      if (msg) txt(msg, px + 170, 440, 21, '#fff', 'center');
+      if (st === 'roll' && !S[cur].cpu) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(frame / 8); txt('👆 TAP THE DICE', px + 170, 495, 24, '#ffe680', 'center'); ctx.globalAlpha = 1; }
+      if (st === 'pick') { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(frame / 8); txt('👆 PICK A TOKEN', px + 170, 495, 24, '#ffe680', 'center'); ctx.globalAlpha = 1; }
+    }
+  }
+
+  cv.addEventListener('pointerdown', e => {
+    const q = pos(e); if (state !== 'play' || S[cur].cpu) return;
+    if (st === 'pick') {
+      let best = null, bd = 1e9; hit.forEach(h => { const d = Math.hypot(q.x - h.x, q.y - h.y); if (d < h.r + 8 && d < bd) { bd = d; best = h; } });
+      if (best) { doMove(best.ti); return; }
+    }
+    if (st === 'roll' && q.x > 560) roll();
+  });
+  addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && state === 'play' && !S[cur].cpu && st === 'roll') { roll(); e.preventDefault(); } });
+  RL.loop(update, draw);
+  RL.pick(f => { face = f; RL.menu('🎲 Ludo', [
+    { emoji: '🤖', label: 'Play the computer', val: 'cpu', sub: '2 players' },
+    { emoji: '👫', label: 'Roshan vs Aykiz', val: 'two', sub: '2 players' },
+    { emoji: '🎉', label: 'Everyone plays!', val: 'four', sub: 'Roshan, Aykiz + 2 computers' },
+    { emoji: '🦾', label: 'Me + 3 computers', val: 'cpu3', sub: '4 players' }
+  ], m => { mode = m; start(); }, 'Roll a 6 to leave home. Get all 4 tokens around the board!'); }, 'Who is playing?');
+})();
+</script>
+</body></html>
