@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mini Golf</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const FX = 80, FY = 100, FW = 800, FH = 400, BR = 9, clamp = RL.clamp;
+  const HOLES = [
+    { par: 2, tee: [140, 300], cup: [800, 300], walls: [], water: [], sand: [] },
+    { par: 3, tee: [140, 300], cup: [800, 300], walls: [[440, 100, 40, 230]], water: [], sand: [] },
+    { par: 3, tee: [140, 300], cup: [800, 300], walls: [], water: [[430, 100, 100, 175], [430, 325, 100, 175]], sand: [] },
+    { par: 4, tee: [140, 150], cup: [800, 450], walls: [[300, 100, 40, 260], [560, 240, 40, 260]], water: [], sand: [] },
+    { par: 3, tee: [140, 300], cup: [800, 300], walls: [[680, 100, 30, 180]], water: [], sand: [[380, 200, 220, 220]] },
+    { par: 3, tee: [140, 300], cup: [800, 300], walls: [], water: [], sand: [], mover: true }
+  ];
+  let state = 'menu', hi = 0, ball, strokes, total = 0, parTotal = 0, aim = null, last, sink = 0, frame = 0, floats = [], res = [], ch = 'roshan', mw = null, done = false;
+  ball = { x: 0, y: 0, vx: 0, vy: 0 }; strokes = 0; last = [0, 0];
+  function loadHole() { const h = HOLES[hi]; ball = { x: h.tee[0], y: h.tee[1], vx: 0, vy: 0 }; last = h.tee.slice(); strokes = 0; sink = 0; done = false; mw = h.mover ? { x: 480, y: 100, w: 40, h: 130, dir: 1 } : null; }
+  function start() { hi = 0; total = 0; parTotal = 0; res = []; floats = []; state = 'play'; loadHole(); }
+  function say(t, x, y) { floats.push({ t, x, y, l: 55 }); }
+  const walls = () => HOLES[hi].walls.concat(mw ? [[mw.x, mw.y, mw.w, mw.h]] : []);
+  function update() {
+    frame++; floats.forEach(f => { f.y -= 0.7; f.l--; }); floats = floats.filter(f => f.l > 0);
+    if (state !== 'play') return; const h = HOLES[hi];
+    if (mw) { mw.y += mw.dir * 2.2; if (mw.y > FY + FH - mw.h) mw.dir = -1; if (mw.y < FY) mw.dir = 1; }
+    if (sink > 0) { ball.x += (h.cup[0] - ball.x) * 0.25; ball.y += (h.cup[1] - ball.y) * 0.25; if (++sink > 30) holeDone(); return; }
+    if (!(ball.vx || ball.vy)) return;
+    ball.x += ball.vx; ball.y += ball.vy; const inSand = h.sand.some(s => ball.x > s[0] && ball.x < s[0] + s[2] && ball.y > s[1] && ball.y < s[1] + s[3]), f = inSand ? 0.93 : 0.985; ball.vx *= f; ball.vy *= f;
+    if (ball.x < FX + BR) { ball.x = FX + BR; ball.vx = Math.abs(ball.vx) * 0.85; RL.sfx.tick(); } if (ball.x > FX + FW - BR) { ball.x = FX + FW - BR; ball.vx = -Math.abs(ball.vx) * 0.85; RL.sfx.tick(); }
+    if (ball.y < FY + BR) { ball.y = FY + BR; ball.vy = Math.abs(ball.vy) * 0.85; RL.sfx.tick(); } if (ball.y > FY + FH - BR) { ball.y = FY + FH - BR; ball.vy = -Math.abs(ball.vy) * 0.85; RL.sfx.tick(); }
+    walls().forEach(([x, y, w, hh]) => { const cx = clamp(ball.x, x, x + w), cy = clamp(ball.y, y, y + hh), dx = ball.x - cx, dy = ball.y - cy, d = Math.hypot(dx, dy); if (d < BR) { if (d === 0) { ball.vx *= -1; return; } const nx = dx / d, ny = dy / d, vn = ball.vx * nx + ball.vy * ny; if (vn < 0) { ball.vx -= 1.85 * vn * nx; ball.vy -= 1.85 * vn * ny; RL.sfx.tick(); } ball.x = cx + nx * BR; ball.y = cy + ny * BR; } });
+    if (h.water.some(([x, y, w, hh]) => ball.x > x && ball.x < x + w && ball.y > y && ball.y < y + hh)) { say('Splash! +1 stroke', ball.x, ball.y); RL.sfx.bad(); strokes++; ball.x = last[0]; ball.y = last[1]; ball.vx = ball.vy = 0; return; }
+    const sp = Math.hypot(ball.vx, ball.vy); if (Math.hypot(ball.x - h.cup[0], ball.y - h.cup[1]) < 14 && sp < 9) { sink = 1; ball.vx = ball.vy = 0; RL.sfx.coin(); return; }
+    if (sp < 0.12) { ball.vx = ball.vy = 0; }
+  }
+  function holeDone() {
+    const h = HOLES[hi], diff = strokes - h.par; total += strokes; parTotal += h.par; res.push(strokes); RL.sfx.win(); say(strokes === 1 ? 'HOLE IN ONE! 🎉' : diff <= -1 ? 'Birdie! 🐦' : diff === 0 ? 'Par!' : '+' + diff, 480, 300);
+    state = 'between'; setTimeout(() => { hi++; if (hi >= HOLES.length) { state = 'over'; const sco = Math.max(50, 600 - (total - parTotal) * 50); RL.over({ id: 'golf', title: total <= parTotal ? 'Golf champion! ⛳' : 'Round complete!', sub: total + ' strokes (par ' + parTotal + ')', score: sco, thr: [300, 450, 550], retry: start }); } else { state = 'play'; loadHole(); } }, 1400);
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function draw() {
+    ctx.fillStyle = '#2f7a3a'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 0; i < 14; i++) ctx.fillRect(0, i * 80, W, 40);
+    if (state === 'menu') return; const h = HOLES[Math.min(hi, HOLES.length - 1)];
+    ctx.fillStyle = '#5a3a1a'; ctx.fillRect(FX - 14, FY - 14, FW + 28, FH + 28); ctx.fillStyle = '#4cc24a'; ctx.fillRect(FX, FY, FW, FH);
+    h.sand.forEach(([x, y, w, hh]) => { ctx.fillStyle = '#f0d890'; ctx.fillRect(x, y, w, hh); ctx.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < 20; i++) ctx.fillRect(x + (i * 37) % w, y + (i * 53) % hh, 4, 4); });
+    h.water.forEach(([x, y, w, hh]) => { ctx.fillStyle = '#2f7de1'; ctx.fillRect(x, y, w, hh); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2; for (let yy = y + 12; yy < y + hh; yy += 26) { ctx.beginPath(); ctx.moveTo(x + 4, yy); for (let xx = 0; xx < w; xx += 16) ctx.quadraticCurveTo(x + xx + 8, yy - 5 + Math.sin(frame / 10 + xx) * 2, x + xx + 16, yy); ctx.stroke(); } });
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(h.cup[0], h.cup[1], 13, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(h.cup[0], h.cup[1]); ctx.lineTo(h.cup[0], h.cup[1] - 56); ctx.stroke(); ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(h.cup[0], h.cup[1] - 56); ctx.lineTo(h.cup[0] + 24, h.cup[1] - 48); ctx.lineTo(h.cup[0], h.cup[1] - 40); ctx.fill();
+    ctx.fillStyle = '#8a5a2b'; walls().forEach(([x, y, w, hh]) => { ctx.fillRect(x, y, w, hh); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x, y, w, 4); ctx.fillStyle = '#8a5a2b'; });
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(h.tee[0], h.tee[1], 12, 0, 7); ctx.fill();
+    if (aim && state === 'play') { const l = Math.hypot(aim.x, aim.y), nx = aim.x / (l || 1), ny = aim.y / (l || 1); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(ball.x + nx * (40 + l * 1.6), ball.y + ny * (40 + l * 1.6)); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(ball.x - aim.x, ball.y - aim.y); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(ball.x + 2, ball.y + 3, BR, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, BR * (sink ? 1 - sink / 40 : 1), 0, 7); ctx.fill(); ctx.strokeStyle = '#999'; ctx.lineWidth = 1.5; ctx.stroke();
+    floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 18); txt(f.t, f.x, f.y, 30, '#ffe680', 'center'); }); ctx.globalAlpha = 1;
+    RL.face(ctx, ch, 160, 40, 22); txt('Hole ' + (Math.min(hi, 5) + 1) + '/6', 210, 36, 26, '#fff'); txt('Par ' + h.par, 400, 36, 24, '#cfe'); txt('Strokes ' + strokes, 540, 36, 24, '#ffe680'); txt('Total ' + (total + (state === 'play' ? strokes : 0)), W - 30, 36, 24, '#fff', 'right');
+    if (frame < 300 && state === 'play' && hi === 0) txt('Pull back from the ball and let go!', W / 2, 540, 24, '#fff', 'center');
+  }
+  cv.addEventListener('pointerdown', e => { if (state !== 'play' || ball.vx || ball.vy || sink) return; const q = pos(e); if (Math.hypot(q.x - ball.x, q.y - ball.y) < 50) { aim = { x: 0, y: 0 }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} } });
+  cv.addEventListener('pointermove', e => { if (!aim) return; const q = pos(e); let dx = ball.x - q.x, dy = ball.y - q.y; const l = Math.hypot(dx, dy); if (l > 140) { dx *= 140 / l; dy *= 140 / l; } aim = { x: dx, y: dy }; });
+  const up = () => { if (!aim) return; const l = Math.hypot(aim.x, aim.y); if (l > 12) { const sp = Math.min(17, l * 0.12); last = [ball.x, ball.y]; ball.vx = aim.x / l * sp; ball.vy = aim.y / l * sp; strokes++; RL.sfx.pop(400); } aim = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Who is playing?');
+})();
+</script>
+</body></html>

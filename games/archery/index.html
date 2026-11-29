@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Archery</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand, clamp = RL.clamp, AX = 140, AY = 420, TX = 800, TR = 80, G = 0.32;
+  let state = 'menu', arrow = null, left = 10, score = 0, ty = 300, tdir = 1, wind = 0, aim = null, hits = [], floats = [], frame = 0, wait = 0, ch = 'roshan', arrows = [];
+  function start() { left = 10; score = 0; hits = []; floats = []; arrows = []; newRound(); arrow = null; state = 'play'; }
+  function newRound() { wind = R(-0.025, 0.025); ty = R(220, 380); }
+  const say = (t, x, y) => floats.push({ t, x, y, l: 55 });
+  function update() {
+    frame++; floats.forEach(f => { f.y -= 0.8; f.l--; }); floats = floats.filter(f => f.l > 0);
+    if (state !== 'play') return;
+    if (score >= 30 || 10 - left >= 4) { ty += tdir * (0.8 + (10 - left) * 0.12); if (ty > 400) tdir = -1; if (ty < 200) tdir = 1; }
+    if (wait > 0) { if (--wait === 0) { if (left <= 0) end(); else { newRound(); arrow = null; } } return; }
+    if (!arrow) return;
+    arrow.x += arrow.vx; arrow.y += arrow.vy; arrow.vy += G; arrow.vx += wind;
+    if (arrow.x >= TX - 8 && !arrow.hit) {
+      arrow.hit = true; const d = Math.abs(arrow.y - ty), pts = d < 12 ? 10 : d < 28 ? 8 : d < 46 ? 6 : d < 64 ? 4 : d < TR ? 2 : 0;
+      if (pts) { score += pts; hits.push({ x: TX - 8, y: arrow.y }); say(pts === 10 ? 'BULLSEYE! +10' : '+' + pts, TX - 80, arrow.y - 30); RL.sfx[pts >= 8 ? 'win' : 'coin'](); arrow.vx = 0; arrow.vy = 0; arrow.x = TX - 8; } else { say('Missed!', TX - 80, arrow.y); RL.sfx.bad(); }
+      arrows.push({ x: arrow.x, y: arrow.y, a: arrow.a }); wait = 55;
+    } else if (arrow.y > 480 || arrow.x > W + 40) { arrow.hit = true; say('Missed!', Math.min(arrow.x, W - 100), 440); RL.sfx.bad(); wait = 45; }
+    if (arrow) arrow.a = Math.atan2(arrow.vy || 0.01, arrow.vx || 1);
+    if (wait && left <= 0 && !arrow) { }
+  }
+  function end() { state = 'over'; RL.over({ id: 'archery', title: score >= 70 ? 'Robin Hood! 🏹' : 'Great shooting!', sub: 'Score ' + score + ' / 100', score, thr: [40, 65, 85], retry: start }); }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function arr(x, y, a) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(10, 0); ctx.stroke(); ctx.fillStyle = '#ccc'; ctx.beginPath(); ctx.moveTo(10, -5); ctx.lineTo(24, 0); ctx.lineTo(10, 5); ctx.fill(); ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(-52, -7); ctx.lineTo(-46, 0); ctx.lineTo(-52, 7); ctx.fill(); ctx.restore(); }
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, 0, 480); g.addColorStop(0, '#5dbcff'); g.addColorStop(1, '#dff4ff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#7fd47a'; ctx.beginPath(); ctx.moveTo(0, 470); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 450 - Math.sin(x / 90) * 20); ctx.lineTo(W, 470); ctx.fill();
+    ctx.fillStyle = '#4cbf4a'; ctx.fillRect(0, 470, W, 90); ctx.fillStyle = 'rgba(255,255,255,.6)'; [[200, 80], [560, 60], [760, 110]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.arc(x + 28, y - 8, 30, 0, 7); ctx.arc(x + 58, y, 22, 0, 7); ctx.fill(); });
+    if (state === 'menu') return;
+    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(TX - 6, ty, 12, 480 - ty); ctx.fillRect(TX - 40, 470, 80, 10);
+    [[TR, '#fff'], [TR * 0.8, '#222'], [TR * 0.6, '#2f7de1'], [TR * 0.4, '#e63946'], [TR * 0.2, '#ffd84a']].forEach(([r, c]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(TX, ty, r * 0.35, r, 0, 0, 7); ctx.fill(); });
+    ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1; [TR, TR * 0.8, TR * 0.6, TR * 0.4].forEach(r => { ctx.beginPath(); ctx.ellipse(TX, ty, r * 0.35, r, 0, 0, 7); ctx.stroke(); });
+    hits.forEach(h => { ctx.save(); ctx.translate(h.x + 3, h.y); ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-26, 0); ctx.stroke(); ctx.fillStyle = '#e63946'; ctx.fillRect(-32, -3, 8, 6); ctx.restore(); });
+    // archer
+    ctx.fillStyle = RL.CH[ch].color; ctx.fillRect(AX - 14, AY - 10, 28, 56); ctx.fillStyle = '#222'; ctx.fillRect(AX - 14, AY + 44, 12, 30); ctx.fillRect(AX + 2, AY + 44, 12, 30); RL.face(ctx, ch, AX, AY - 34, 28);
+    const pull = aim ? Math.hypot(aim.x, aim.y) : 0, an = aim ? Math.atan2(aim.y, aim.x) : -0.3;
+    ctx.save(); ctx.translate(AX + 20, AY); ctx.rotate(an); ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, 50, -1.2, 1.2); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(50 * Math.cos(-1.2), 50 * Math.sin(-1.2)); ctx.lineTo(-pull * 0.25, 0); ctx.lineTo(50 * Math.cos(1.2), 50 * Math.sin(1.2)); ctx.stroke(); if (!arrow && wait === 0) { ctx.translate(-pull * 0.25, 0); ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(70, 0); ctx.stroke(); ctx.fillStyle = '#ccc'; ctx.beginPath(); ctx.moveTo(70, -5); ctx.lineTo(84, 0); ctx.lineTo(70, 5); ctx.fill(); } ctx.restore();
+    if (arrow && !arrow.hit) arr(arrow.x, arrow.y, arrow.a || 0);
+    if (aim && !arrow) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.setLineDash([6, 10]); ctx.lineWidth = 3; ctx.beginPath(); let px = AX + 20, py = AY, vx = Math.cos(an) * Math.min(19, pull * 0.12), vy = Math.sin(an) * Math.min(19, pull * 0.12); ctx.moveTo(px, py); for (let i = 0; i < 40; i++) { px += vx; py += vy; vy += G; vx += wind; ctx.lineTo(px, py); } ctx.stroke(); ctx.setLineDash([]); }
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(W - 220, 60, 200, 46); txt('Wind', W - 200, 83, 18, '#fff'); ctx.strokeStyle = wind > 0 ? '#9fe6ff' : '#ffd0a0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(W - 120, 83); ctx.lineTo(W - 120 + wind * 2200, 83); ctx.stroke(); ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(W - 120 + wind * 2200, 83, 6, 0, 7); ctx.fill();
+    floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 18); txt(f.t, f.x, f.y, 30, '#ffe680', 'center'); }); ctx.globalAlpha = 1;
+    txt('Score ' + score, W - 20, 30, 30, '#fff', 'right'); txt('🏹 ' + left + ' left', 140, 90, 24, '#fff'); if (frame < 260) txt('Pull back and let go to shoot!', W / 2, 140, 28, '#fff', 'center');
+  }
+  cv.addEventListener('pointerdown', e => { if (state !== 'play' || arrow || wait) return; aim = { x: 0, y: -1 }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} mv(e); });
+  function mv(e) { const q = pos(e); let dx = AX + 20 - q.x, dy = AY - q.y; const l = Math.hypot(dx, dy); if (l > 170) { dx *= 170 / l; dy *= 170 / l; } aim = { x: dx, y: dy }; }
+  cv.addEventListener('pointermove', e => { if (aim) mv(e); });
+  const up = () => { if (!aim) return; const l = Math.hypot(aim.x, aim.y); if (l > 25 && !arrow && state === 'play') { const sp = Math.min(19, l * 0.12); arrow = { x: AX + 20, y: AY, vx: aim.x / l * sp, vy: aim.y / l * sp, a: Math.atan2(aim.y, aim.x), hit: false }; left--; RL.sfx.shoot(); } aim = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Who is the archer?');
+})();
+</script>
+</body></html>

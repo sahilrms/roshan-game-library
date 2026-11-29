@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Slingshot Smash</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const GY = 500, SX = 170, SY = 380, G = 0.32, R = RL.rand, clamp = RL.clamp;
+  const LV = [
+    [['e', 670, 460], ['w', 630, 420, 20, 80], ['w', 710, 420, 20, 80], ['w', 620, 404, 120, 16], ['e', 670, 364]],
+    [['e', 700, 460], ['w', 560, 420, 20, 80], ['w', 640, 420, 20, 80], ['w', 550, 404, 110, 16], ['e', 590, 364], ['w', 780, 400, 20, 100], ['w', 860, 400, 20, 100], ['w', 770, 384, 110, 16], ['e', 810, 344]],
+    [['s', 650, 420, 24, 80], ['s', 850, 420, 24, 80], ['w', 640, 404, 260, 16], ['e', 700, 364], ['e', 790, 364], ['w', 730, 330, 24, 34], ['e', 690, 460], ['e', 800, 460]]
+  ];
+  let state = 'menu', lvl = 0, bodies = [], bird = null, queue = [], score = 0, drag = null, parts = [], floats = [], frame = 0, ch = 'roshan', rest = 0, after = 0, total = 0;
+  const face = i => (i % 2 ? (ch === 'roshan' ? 'aykiz' : 'roshan') : ch);
+  function build(l) { bodies = LV[l].map(([t, x, y, w, h]) => ({ t, x, y, w: w || 40, h: h || 40, vx: 0, vy: 0, hp: t === 'e' ? 1 : t === 's' ? 5 : 2, dead: false })); queue = [0, 1, 2, 3]; bird = null; rest = 0; after = 0; nextBird(); }
+  function start() { lvl = 0; score = 0; floats = []; parts = []; build(0); state = 'play'; }
+  function nextBird() { if (!queue.length) { bird = null; return; } const i = queue.shift(); bird = { i, x: SX, y: SY, vx: 0, vy: 0, r: 17, fly: false, life: 0 }; }
+  const say = (t, x, y) => floats.push({ t, x, y, l: 55 });
+  function hurt(b, n) { if (b.dead || n <= 0) return; b.hp -= n; if (b.hp <= 0) { b.dead = true; score += b.t === 'e' ? 500 : 50; RL.sfx.pop(b.t === 'e' ? 700 : 300); for (let i = 0; i < 12; i++) parts.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, vx: R(-4, 4), vy: R(-5, 1), l: 25, c: b.t === 'e' ? '#8ad' : b.t === 's' ? '#aaa' : '#c98a40' }); if (b.t === 'e') say('+500', b.x, b.y - 10); } else RL.sfx.tick(); }
+  function physics() {
+    bodies.forEach(b => { if (b.dead) return; b.vy += G; b.x += b.vx; b.y += b.vy; b.vx *= 0.985; if (b.y + b.h > GY) { if (b.vy > 4.5) hurt(b, Math.floor(b.vy / 4)); b.y = GY - b.h; b.vy = 0; b.vx *= 0.8; } b.x = clamp(b.x, 0, W - b.w); });
+    for (let it = 0; it < 3; it++) for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+      const a = bodies[i], b = bodies[j]; if (a.dead || b.dead) continue; const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (ox <= 0 || oy <= 0) continue;
+      if (oy <= ox) { const top = a.y < b.y ? a : b, bot = top === a ? b : a; top.y -= oy; const rv = top.vy - bot.vy; if (rv > 4.5) { hurt(top, Math.floor(rv / 5)); hurt(bot, Math.floor(rv / 6)); } top.vy = Math.min(top.vy, bot.vy) * 0.3; }
+      else { const l = a.x < b.x ? a : b, r = l === a ? b : a; l.x -= ox / 2; r.x += ox / 2; if (Math.abs(l.vx - r.vx) > 4.5) { hurt(l, 1); hurt(r, 1); } const av = (l.vx + r.vx) / 2; l.vx = r.vx = av; }
+    }
+    bodies = bodies.filter(b => !b.dead);
+  }
+  function update() {
+    frame++; parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.l--; }); parts = parts.filter(p => p.l > 0); floats.forEach(f => { f.y -= 0.8; f.l--; }); floats = floats.filter(f => f.l > 0);
+    if (state !== 'play') return; physics();
+    if (bird && bird.fly) {
+      bird.life++; bird.x += bird.vx; bird.y += bird.vy; bird.vy += G;
+      if (bird.y + bird.r > GY) { bird.y = GY - bird.r; bird.vy *= -0.35; bird.vx *= 0.8; if (Math.abs(bird.vy) < 1) bird.vy = 0; }
+      for (const b of bodies) { const cx = clamp(bird.x, b.x, b.x + b.w), cy = clamp(bird.y, b.y, b.y + b.h), dx = bird.x - cx, dy = bird.y - cy, d = Math.hypot(dx, dy); if (d < bird.r) { const sp = Math.hypot(bird.vx, bird.vy); if (sp > 1.5) { b.vx += bird.vx * 0.5; b.vy += bird.vy * 0.2; hurt(b, Math.floor(sp / 5)); } const nx = d ? dx / d : -1, ny = d ? dy / d : 0; bird.x = cx + nx * bird.r; bird.y = cy + ny * bird.r; bird.vx *= -0.25; bird.vy *= 0.4; } }
+      const stopped = Math.hypot(bird.vx, bird.vy) < 0.6 && bird.y + bird.r >= GY - 1;
+      if (stopped) rest++; else rest = 0;
+      if (rest > 50 || bird.x > W + 80 || bird.x < -80 || bird.life > 800) { bird = null; rest = 0; after = 70; }
+    }
+    if (!bird && after > 0 && --after === 0) {
+      const enemies = bodies.filter(b => b.t === 'e').length;
+      if (!enemies) { score += (queue.length) * 200; say('LEVEL CLEAR!', W / 2, 250); RL.sfx.win(); lvl++; if (lvl >= LV.length) return finish(true); setTimeout(() => { if (state === 'play') build(lvl); }, 1200); after = -1; }
+      else if (queue.length) nextBird(); else finish(false);
+    }
+  }
+  function finish(win) { if (state === 'over') return; state = 'over'; setTimeout(() => RL.over({ id: 'slingshot', title: win ? 'All robots smashed! 🏆' : 'Out of birds!', sub: 'Level ' + Math.min(lvl + 1, 3) + ' of 3', score, thr: [1000, 2500, 4500], retry: start }), 700); }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, 0, GY); g.addColorStop(0, '#5dbcff'); g.addColorStop(1, '#dff4ff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#7fd47a'; ctx.beginPath(); ctx.moveTo(0, GY); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 440 - Math.sin(x / 110) * 30); ctx.lineTo(W, GY); ctx.fill(); ctx.fillStyle = '#4cbf4a'; ctx.fillRect(0, GY, W, 60); ctx.fillStyle = '#8a5a2b'; ctx.fillRect(0, GY + 14, W, 46);
+    if (state === 'menu') return;
+    bodies.forEach(b => {
+      if (b.t === 'e') { ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.font = '40px serif'; ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🤖', b.x + b.w / 2, b.y + b.h / 2 + 2); return; }
+      ctx.fillStyle = b.t === 's' ? '#9aa0a8' : '#c98a40'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(b.x, b.y, b.w, 3); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2); if (b.hp < (b.t === 's' ? 5 : 2)) { ctx.beginPath(); ctx.moveTo(b.x + 4, b.y + 6); ctx.lineTo(b.x + b.w / 2, b.y + b.h / 2); ctx.stroke(); }
+    });
+    ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(SX, GY); ctx.lineTo(SX, SY + 30); ctx.moveTo(SX, SY + 30); ctx.lineTo(SX - 20, SY - 20); ctx.moveTo(SX, SY + 30); ctx.lineTo(SX + 20, SY - 20); ctx.stroke();
+    const bp = bird && !bird.fly ? (drag || { x: SX, y: SY }) : null;
+    if (bp) { ctx.strokeStyle = '#3a1a0a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(SX - 20, SY - 20); ctx.lineTo(bp.x, bp.y); ctx.lineTo(SX + 20, SY - 20); ctx.stroke(); }
+    if (drag && bird) { ctx.fillStyle = 'rgba(255,255,255,.8)'; let px = drag.x, py = drag.y, vx = (SX - drag.x) * 0.18, vy = (SY - drag.y) * 0.18; for (let i = 0; i < 40; i++) { px += vx; py += vy; vy += G; if (i % 3 === 0) { ctx.beginPath(); ctx.arc(px, py, 3, 0, 7); ctx.fill(); } } }
+    if (bird) { const x = bird.fly ? bird.x : bp.x, y = bird.fly ? bird.y : bp.y; ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(x, GY + 6, bird.r, 5, 0, 0, 7); ctx.fill(); RL.face(ctx, face(bird.i), x, y, bird.r); }
+    ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(SX, SY + 30); ctx.lineTo(SX + 20, SY - 20); ctx.stroke();
+    parts.forEach(p => { ctx.globalAlpha = p.l / 25; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 6, 6); }); ctx.globalAlpha = 1; floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 18); txt(f.t, f.x, f.y, 30, '#ffe680', 'center'); }); ctx.globalAlpha = 1;
+    txt('Level ' + (Math.min(lvl, 2) + 1), 140, 34, 24, '#fff'); queue.forEach((i, k) => RL.face(ctx, face(i), 140 + k * 36, 70, 14)); txt('Score ' + score, W - 20, 34, 28, '#fff', 'right'); txt('🤖 ' + bodies.filter(b => b.t === 'e').length, W - 20, 70, 24, '#cfe', 'right');
+    if (frame < 300 && state === 'play') txt('Pull back the slingshot and let go!', W / 2, 120, 26, '#fff', 'center');
+  }
+  cv.addEventListener('pointerdown', e => { if (state !== 'play' || !bird || bird.fly) return; const q = pos(e); if (Math.hypot(q.x - SX, q.y - SY) < 70) { drag = { x: q.x, y: q.y }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} } });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const q = pos(e); let dx = q.x - SX, dy = q.y - SY; const l = Math.hypot(dx, dy); if (l > 110) { dx *= 110 / l; dy *= 110 / l; } drag = { x: SX + dx, y: SY + dy }; });
+  const up = () => { if (!drag) return; if (bird && Math.hypot(drag.x - SX, drag.y - SY) > 14) { bird.vx = (SX - drag.x) * 0.2; bird.vy = (SY - drag.y) * 0.2; bird.x = drag.x; bird.y = drag.y; bird.fly = true; RL.sfx.jump(); } drag = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Who is slinging?');
+})();
+</script>
+</body></html>

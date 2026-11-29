@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Fishing Frenzy</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand, clamp = RL.clamp, WY = 150;
+  const TYPES = [['🐟', 10, 40, 1.8], ['🐠', 20, 42, 2.4], ['🐡', 30, 44, 1.4], ['🦑', 40, 48, 2.8], ['🐙', 50, 52, 1.2], ['🥾', -5, 38, 0.6], ['🦈', 80, 70, 3.4]];
+  let state = 'menu', boat = { x: 480 }, hook = { y: WY + 10, mode: 'idle', fish: null }, fish = [], score = 0, time = 0, frame = 0, floats = [], bubbles = [], ch = 'roshan', pressing = false, caught = 0, spawnT = 0;
+  for (let i = 0; i < 25; i++) bubbles.push({ x: R(0, W), y: R(WY, H), s: R(2, 6) });
+  function start() { fish = []; score = 0; time = 60 * 60; caught = 0; floats = []; hook = { y: WY + 10, mode: 'idle', fish: null }; for (let i = 0; i < 9; i++) spawn(true); state = 'play'; }
+  function spawn(init) { const r = Math.random(), k = r < 0.3 ? 0 : r < 0.5 ? 1 : r < 0.64 ? 2 : r < 0.76 ? 3 : r < 0.85 ? 4 : r < 0.93 ? 5 : 6; const t = TYPES[k], dir = Math.random() < 0.5 ? 1 : -1; fish.push({ k, e: t[0], v: t[1], sz: t[2], x: init ? R(40, W - 40) : (dir > 0 ? -60 : W + 60), y: R(WY + 60, H - 50), vx: dir * t[3] * R(0.8, 1.3), ph: R(0, 6) }); }
+  const say = (t, x, y) => floats.push({ t, x, y, l: 55 });
+  function update() {
+    frame++; floats.forEach(f => { f.y -= 0.8; f.l--; }); floats = floats.filter(f => f.l > 0); bubbles.forEach(b => { b.y -= b.s * 0.3; if (b.y < WY) { b.y = H; b.x = R(0, W); } });
+    if (state !== 'play') return;
+    if (--time <= 0) { state = 'over'; setTimeout(() => RL.over({ id: 'fishing', title: "Time's up! 🎣", sub: caught + ' catches', score, thr: [200, 400, 700], retry: start }), 400); return; }
+    if (--spawnT <= 0) { if (fish.length < 12) spawn(false); spawnT = 40; }
+    fish.forEach(f => { if (f === hook.fish) return; f.x += f.vx; f.y += Math.sin(frame / 25 + f.ph) * 0.4; });
+    fish = fish.filter(f => f === hook.fish || (f.x > -120 && f.x < W + 120));
+    if (hook.mode === 'idle' && pressing) hook.mode = 'down';
+    if (hook.mode === 'down') { if (!pressing && !hook.fish) hook.mode = 'up'; else hook.y = Math.min(H - 20, hook.y + 5.5); if (hook.y >= H - 20) hook.mode = 'up'; }
+    if (hook.mode === 'up') { hook.y -= hook.fish ? (hook.fish.k === 6 ? 3 : 5) : 7; if (hook.y <= WY + 10) { hook.y = WY + 10; hook.mode = 'idle'; if (hook.fish) { const f = hook.fish; score = Math.max(0, score + f.v); caught++; say((f.v > 0 ? '+' : '') + f.v + ' ' + f.e, boat.x, WY - 40); f.v > 0 ? RL.sfx.coin() : RL.sfx.bad(); fish = fish.filter(x => x !== f); hook.fish = null; } } }
+    if (hook.fish) { hook.fish.x = boat.x; hook.fish.y = hook.y + 18; hook.mode = 'up'; }
+    else if (hook.mode !== 'idle') { for (const f of fish) if (Math.abs(f.x - boat.x) < f.sz * 0.6 && Math.abs(f.y - (hook.y + 6)) < f.sz * 0.6) { hook.fish = f; hook.mode = 'up'; RL.sfx.pop(500); break; } }
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function draw() {
+    const sk = ctx.createLinearGradient(0, 0, 0, WY); sk.addColorStop(0, '#5dbcff'); sk.addColorStop(1, '#dff4ff'); ctx.fillStyle = sk; ctx.fillRect(0, 0, W, WY);
+    ctx.fillStyle = '#ffe45c'; ctx.beginPath(); ctx.arc(820, 60, 36, 0, 7); ctx.fill();
+    const sea = ctx.createLinearGradient(0, WY, 0, H); sea.addColorStop(0, '#2f9ae1'); sea.addColorStop(1, '#0a2a6a'); ctx.fillStyle = sea; ctx.fillRect(0, WY, W, H - WY);
+    ctx.fillStyle = 'rgba(255,255,255,.15)'; bubbles.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, b.s, 0, 7); ctx.fill(); });
+    ctx.fillStyle = '#1a7a4a'; for (let x = 20; x < W; x += 110) { for (let i = 0; i < 4; i++) ctx.fillRect(x + i * 8, H - 50 - Math.sin(frame / 30 + x + i) * 6 - i * 10, 5, 50 + i * 10); }
+    if (state === 'menu') return;
+    fish.forEach(f => { ctx.save(); ctx.translate(f.x, f.y); if (f === hook.fish) ctx.rotate(-1.2); else if (f.vx > 0) ctx.scale(-1, 1); ctx.font = f.sz + 'px serif'; ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.e, 0, 0); ctx.restore(); });
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(boat.x + 40, WY - 40); ctx.lineTo(boat.x, WY + 4); ctx.lineTo(boat.x, hook.y); ctx.stroke();
+    ctx.strokeStyle = '#ddd'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(boat.x, hook.y + 6, 7, 0, Math.PI * 1.6); ctx.stroke();
+    ctx.fillStyle = '#8a5a2b'; ctx.beginPath(); ctx.moveTo(boat.x - 70, WY - 22); ctx.lineTo(boat.x + 70, WY - 22); ctx.lineTo(boat.x + 52, WY + 6); ctx.lineTo(boat.x - 52, WY + 6); ctx.fill(); ctx.fillStyle = '#e8a860'; ctx.fillRect(boat.x - 70, WY - 26, 140, 6);
+    RL.face(ctx, ch, boat.x - 8, WY - 52, 24); ctx.fillStyle = RL.CH[ch].color; ctx.fillRect(boat.x - 22, WY - 30, 28, 14);
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.moveTo(0, WY); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, WY + Math.sin(x / 30 + frame / 15) * 4); ctx.lineTo(W, WY + 6); ctx.lineTo(0, WY + 6); ctx.fill();
+    floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 18); txt(f.t, f.x, f.y, 30, '#ffe680', 'center'); }); ctx.globalAlpha = 1;
+    txt('Score ' + score, W - 20, 30, 30, '#fff', 'right'); txt('⏱ ' + Math.ceil(time / 60), W / 2, 30, 30, time < 600 ? '#ff9a9a' : '#fff', 'center'); if (frame < 280 && state === 'play') txt('Move to aim • HOLD to drop the hook, let go to reel up', W / 2, 110, 24, '#fff', 'center');
+  }
+  cv.addEventListener('pointerdown', e => { boat.x = clamp(pos(e).x, 80, W - 80); pressing = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+  cv.addEventListener('pointermove', e => { if (hook.mode === 'idle' || pressing === false) boat.x = clamp(pos(e).x, 80, W - 80); else if (hook.mode === 'down') boat.x = clamp(pos(e).x, 80, W - 80); });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { pressing = false; }));
+  addEventListener('keydown', e => { if (e.key === ' ') { pressing = true; e.preventDefault(); } if (e.key === 'ArrowLeft') boat.x = Math.max(80, boat.x - 30); if (e.key === 'ArrowRight') boat.x = Math.min(W - 80, boat.x + 30); }); addEventListener('keyup', e => { if (e.key === ' ') pressing = false; });
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Who is fishing?');
+})();
+</script>
+</body></html>

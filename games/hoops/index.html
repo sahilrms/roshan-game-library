@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hoops</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand, clamp = RL.clamp, BX = 480, BY = 470, G = 0.55;
+  let state = 'menu', ball, hx = 480, hy = 190, hdir = 1, score = 0, time = 0, frame = 0, streak = 0, floats = [], parts = [], ch = 'roshan', touched = false, wait = 0, net = 0;
+  ball = { x: BX, y: BY, vx: 0, vy: 0, fly: false, above: false };
+  function start() { score = 0; time = 60 * 60; streak = 0; floats = []; parts = []; reset(); state = 'play'; hx = 480; hy = 190; net = 0; }
+  function reset() { ball = { x: BX, y: BY, vx: 0, vy: 0, fly: false, above: false, rot: 0 }; touched = false; }
+  const sc = () => clamp(1 - (BY - ball.y) * 0.0009, 0.55, 1), say = (t, x, y) => floats.push({ t, x, y, l: 50 });
+  function shoot(dx, dy) { if (state !== 'play' || ball.fly || dy > -40) return; ball.vy = clamp(dy * 0.085, -24, -8); ball.vx = clamp(dx * 0.06, -6, 6); ball.fly = true; RL.sfx.jump(); }
+  function update() {
+    frame++; floats.forEach(f => { f.y -= 0.8; f.l--; }); floats = floats.filter(f => f.l > 0); parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.l--; }); parts = parts.filter(p => p.l > 0); if (net > 0) net--;
+    if (state !== 'play') return;
+    if (--time <= 0) { state = 'over'; setTimeout(() => RL.over({ id: 'hoops', title: "Time's up! 🏀", sub: 'Great shooting!', score, thr: [10, 25, 45], retry: start }), 400); return; }
+    if (score >= 10) { hx += hdir * (1.2 + Math.min(2, (score - 10) / 15)); if (hx > 720) hdir = -1; if (hx < 240) hdir = 1; }
+    if (wait > 0) { if (--wait === 0) reset(); return; }
+    if (!ball.fly) return;
+    const prevY = ball.y; ball.x += ball.vx; ball.y += ball.vy; ball.vy += G; ball.rot += ball.vx * 0.05;
+    const r = 30 * sc(), rimL = hx - 46, rimR = hx + 46;
+    [rimL, rimR].forEach(rx => { const dx = ball.x - rx, dy = ball.y - hy, d = Math.hypot(dx, dy); if (d < r + 5 && d > 0) { const nx = dx / d, ny = dy / d, vn = ball.vx * nx + ball.vy * ny; if (vn < 0) { ball.vx -= 1.7 * vn * nx; ball.vy -= 1.7 * vn * ny; ball.vx *= 0.8; ball.vy *= 0.8; touched = true; RL.sfx.tick(); } ball.x = rx + nx * (r + 5); ball.y = hy + ny * (r + 5); } });
+    if (ball.y < hy - 70 && Math.abs(ball.x - hx) < 70 && ball.vy < 0 && ball.y < hy - 100) { /* in front of board */ }
+    if (ball.y > hy && prevY <= hy && ball.vy > 0 && Math.abs(ball.x - hx) < 40) { const swish = !touched; const p = swish ? 3 : 2; streak++; score += p + (streak >= 3 ? 1 : 0); net = 20; RL.sfx.win(); say((swish ? 'SWISH! ' : '') + '+' + (p + (streak >= 3 ? 1 : 0)) + (streak >= 3 ? ' 🔥' : ''), hx, hy - 50); for (let i = 0; i < 14; i++) parts.push({ x: hx, y: hy, vx: R(-4, 4), vy: R(-5, 0), l: 25 }); wait = 40; ball.fly = false; ball.vx = ball.vy = 0; ball.x = -999; return; }
+    if (ball.y > H + 60 || ball.x < -80 || ball.x > W + 80) { streak = 0; wait = 20; ball.fly = false; ball.x = -999; RL.sfx.bad(); }
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1a1f6a'); g.addColorStop(1, '#3a2a7a'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < 12; i++) ctx.fillRect(i * 90, 0, 40, 300);
+    ctx.fillStyle = '#c98a40'; ctx.fillRect(0, 500, W, 60); ctx.fillStyle = 'rgba(0,0,0,.15)'; for (let x = 0; x < W; x += 80) ctx.fillRect(x, 500, 4, 60);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(480, 500, 140, Math.PI, 0); ctx.stroke();
+    if (state === 'menu') return;
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(hx - 90, hy - 130, 180, 110); ctx.strokeStyle = '#e63946'; ctx.lineWidth = 5; ctx.strokeRect(hx - 90, hy - 130, 180, 110); ctx.strokeRect(hx - 38, hy - 70, 76, 50);
+    ctx.fillStyle = '#555'; ctx.fillRect(hx - 8, hy - 20, 16, 14);
+    const drawBall = (front) => { if (ball.x < 0) return; const s = sc(), r = 30 * s; ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(ball.rot || 0); ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(0, r + 8 + (BY - ball.y) * 0.0, r, r * 0.25, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#7a3a0a'; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.stroke(); ctx.beginPath(); ctx.arc(-r * 1.3, 0, r * 0.9, -0.9, 0.9); ctx.arc(r * 1.3, 0, r * 0.9, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke(); ctx.restore(); };
+    if (!(ball.y < hy)) drawBall(); else if (ball.y < hy && ball.vy < 0) drawBall();
+    ctx.strokeStyle = '#ff5a2a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(hx, hy, 46, 9, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2; for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(hx + i * 14, hy + 4); ctx.lineTo(hx + i * 8 + (net ? Math.sin(frame) * 4 : 0), hy + 56); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(hx - 24, hy + 30); ctx.lineTo(hx + 24, hy + 30); ctx.moveTo(hx - 18, hy + 50); ctx.lineTo(hx + 18, hy + 50); ctx.stroke();
+    if (ball.y >= hy && ball.vy >= 0) drawBall();
+    if (!ball.fly && wait === 0) { RL.face(ctx, ch, BX, BY - 8, 28); ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(BX, BY + 12, 20, 0, 7); ctx.stroke(); }
+    parts.forEach(p => { ctx.globalAlpha = p.l / 25; ctx.fillStyle = '#ffd84a'; ctx.fillRect(p.x, p.y, 6, 6); }); ctx.globalAlpha = 1; floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 18); txt(f.t, f.x, f.y, 34, '#ffe680', 'center'); }); ctx.globalAlpha = 1;
+    txt('Score ' + score, W - 20, 30, 30, '#fff', 'right'); txt('⏱ ' + Math.ceil(time / 60), W / 2, 30, 30, time < 600 ? '#ff9a9a' : '#fff', 'center'); if (frame < 240 && state === 'play') txt('Swipe UP to shoot!', W / 2, 330, 32, '#fff', 'center');
+  }
+  let sx = 0, sy = 0, down = false;
+  cv.addEventListener('pointerdown', e => { const q = pos(e); sx = q.x; sy = q.y; down = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+  cv.addEventListener('pointerup', e => { if (!down) return; down = false; const q = pos(e); shoot(q.x - sx, q.y - sy); });
+  cv.addEventListener('pointercancel', () => { down = false; });
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Who is shooting?');
+})();
+</script>
+</body></html>
