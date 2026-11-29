@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Carrom</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const BS = 520, OX = 30, OY = 20, PR = 27, CR = 14, SR = 19, E = 10, clamp = RL.clamp;
+  const PK = [[OX + 22, OY + 22], [OX + BS - 22, OY + 22], [OX + 22, OY + BS - 22], [OX + BS - 22, OY + BS - 22]];
+  let state = 'menu', mode = 'solo', coins = [], st, phase = 'aim', turn = 0, sc = [0, 0], strikes = 12, aim = null, placing = false, potted = [], foul = false, frame = 0, floats = [], faces = ['roshan', 'aykiz'], names = ['Roshan', 'Aykiz'], parts = [];
+  const baseY = p => p === 0 ? OY + BS - 74 : OY + 74;
+  function layout() {
+    const cx = OX + BS / 2, cy = OY + BS / 2; coins = [{ x: cx, y: cy, vx: 0, vy: 0, c: 'q', in: false }];
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; coins.push({ x: cx + Math.cos(a) * 30, y: cy + Math.sin(a) * 30, vx: 0, vy: 0, c: i % 2 ? 'b' : 'w', in: false }); }
+    for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * 6.283; coins.push({ x: cx + Math.cos(a) * 60, y: cy + Math.sin(a) * 60, vx: 0, vy: 0, c: i % 2 ? 'w' : 'b', in: false }); }
+  }
+  function start() { layout(); turn = 0; sc = [0, 0]; strikes = 12; phase = 'aim'; floats = []; parts = []; st = { x: OX + BS / 2, y: baseY(0), vx: 0, vy: 0 }; state = 'play'; }
+  function say(t, x, y) { floats.push({ t, x, y, l: 50 }); }
+  function bodies() { return coins.filter(c => !c.in).concat([st]); }
+  function step() {
+    const all = bodies(); let moving = false;
+    for (let sub = 0; sub < 2; sub++) {
+      all.forEach(b => { b.x += b.vx * 0.5; b.y += b.vy * 0.5; });
+      all.forEach(b => { const r = b === st ? SR : CR; if (b.x < OX + E + r) { b.x = OX + E + r; b.vx = Math.abs(b.vx) * 0.8; } if (b.x > OX + BS - E - r) { b.x = OX + BS - E - r; b.vx = -Math.abs(b.vx) * 0.8; } if (b.y < OY + E + r) { b.y = OY + E + r; b.vy = Math.abs(b.vy) * 0.8; } if (b.y > OY + BS - E - r) { b.y = OY + BS - E - r; b.vy = -Math.abs(b.vy) * 0.8; } });
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j], ra = a === st ? SR : CR, rb = b === st ? SR : CR, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), md = ra + rb;
+        if (d < md && d > 0.001) { const nx = dx / d, ny = dy / d, ma = a === st ? 1.6 : 1, mb = b === st ? 1.6 : 1, ov = md - d; a.x -= nx * ov * mb / (ma + mb); a.y -= ny * ov * mb / (ma + mb); b.x += nx * ov * ma / (ma + mb); b.y += ny * ov * ma / (ma + mb); const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const j2 = -(1.85) * rv / (1 / ma + 1 / mb); a.vx -= j2 * nx / ma; a.vy -= j2 * ny / ma; b.vx += j2 * nx / mb; b.vy += j2 * ny / mb; if (-rv > 1.5) RL.sfx.tick(); } }
+      }
+    }
+    all.forEach(b => {
+      b.vx *= 0.985; b.vy *= 0.985; if (Math.hypot(b.vx, b.vy) < 0.1) { b.vx = 0; b.vy = 0; } else moving = true;
+      for (const [px, py] of PK) if (Math.hypot(b.x - px, b.y - py) < PR - 2) { if (b === st) { foul = true; st.vx = st.vy = 0; st.x = -999; } else { b.in = true; b.vx = b.vy = 0; potted.push(b); RL.sfx.coin(); for (let i = 0; i < 8; i++) parts.push({ x: px, y: py, vx: RL.rand(-3, 3), vy: RL.rand(-3, 3), l: 20 }); } }
+    });
+    return moving;
+  }
+  function endTurn() {
+    const own = mode === 'two' ? (turn === 0 ? 'w' : 'b') : null; let extra = false, pts = 0;
+    potted.forEach(c => { const v = c.c === 'q' ? 50 : 10; if (mode === 'solo') { sc[0] += v; pts += v; } else { const who = c.c === 'q' ? turn : (c.c === 'w' ? 0 : 1); sc[who] += v; if (who === turn) extra = true; } });
+    if (potted.length) say(mode === 'solo' ? '+' + pts : potted.length + ' potted!', OX + BS / 2, OY + BS / 2);
+    if (foul) { if (mode === 'solo') sc[0] = Math.max(0, sc[0] - 10); say('Foul! Striker pocketed', OX + BS / 2, OY + BS / 2 + 40); extra = false; }
+    potted = []; foul = false; if (mode === 'solo') strikes--;
+    const left = coins.filter(c => !c.in); const wl = left.filter(c => c.c === 'w').length, bl = left.filter(c => c.c === 'b').length;
+    if (mode === 'solo' ? (strikes <= 0 || !left.length) : (wl === 0 || bl === 0)) return finish();
+    if (mode === 'two' && !extra) turn = 1 - turn; st = { x: OX + BS / 2, y: baseY(mode === 'two' ? turn : 0), vx: 0, vy: 0 }; phase = 'aim';
+  }
+  function finish() {
+    state = 'over'; RL.sfx.win();
+    if (mode === 'solo') { const left = coins.filter(c => !c.in).length, sco = sc[0] + strikes * 5; setTimeout(() => RL.over({ id: 'carrom', title: left ? 'Strikes used up!' : 'Board cleared! 🎉', sub: (19 - left) + ' coins potted', score: sco, thr: [100, 180, 250], retry: start }), 600); }
+    else { const w = sc[0] === sc[1] ? -1 : sc[0] > sc[1] ? 0 : 1; setTimeout(() => RL.menu(w < 0 ? "It's a draw!" : names[w] + ' wins! 🎉', [{ emoji: '🔄', label: 'Play again', val: 1, sub: sc[0] + ' – ' + sc[1] }, { emoji: '🏠', label: 'Library', val: 2 }], v => { if (v === 1) start(); else location.href = RL.root + 'index.html'; }), 600); }
+  }
+  function update() {
+    frame++; parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.l--; }); parts = parts.filter(p => p.l > 0); floats.forEach(f => { f.y -= 0.7; f.l--; }); floats = floats.filter(f => f.l > 0);
+    if (state === 'play' && phase === 'roll') { if (!step()) endTurn(); }
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#3a2a1a'); g.addColorStop(1, '#1a1008'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#7a4a1a'; ctx.fillRect(OX - 10, OY - 10, BS + 20, BS + 20); ctx.fillStyle = '#f2d9a0'; ctx.fillRect(OX, OY, BS, BS);
+    ctx.strokeStyle = '#a8803a'; ctx.lineWidth = 2; ctx.strokeRect(OX + 6, OY + 6, BS - 12, BS - 12); ctx.beginPath(); ctx.arc(OX + BS / 2, OY + BS / 2, 80, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(OX + BS / 2, OY + BS / 2, 24, 0, 7); ctx.stroke();
+    [74, BS - 74].forEach(y => { ctx.beginPath(); ctx.moveTo(OX + 70, OY + y - 18); ctx.lineTo(OX + BS - 70, OY + y - 18); ctx.moveTo(OX + 70, OY + y + 18); ctx.lineTo(OX + BS - 70, OY + y + 18); ctx.stroke(); [OX + 70, OX + BS - 70].forEach(x => { ctx.beginPath(); ctx.arc(x, OY + y, 18, 0, 7); ctx.fillStyle = '#e63946'; ctx.fill(); ctx.stroke(); }); });
+    ctx.fillStyle = '#111'; PK.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, PR, 0, 7); ctx.fill(); });
+    if (state === 'menu') return;
+    coins.forEach(c => { if (c.in) return; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(c.x + 2, c.y + 3, CR, 0, 7); ctx.fill(); ctx.fillStyle = c.c === 'w' ? '#f5ecd0' : c.c === 'b' ? '#3a2a1a' : '#e63946'; ctx.beginPath(); ctx.arc(c.x, c.y, CR, 0, 7); ctx.fill(); ctx.strokeStyle = c.c === 'w' ? '#a89868' : 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.arc(c.x, c.y, CR - 5, 0, 7); ctx.stroke(); });
+    if (st.x > 0) { const k = mode === 'solo' ? faces[0] : faces[turn]; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(st.x + 2, st.y + 4, SR, 0, 7); ctx.fill(); RL.face(ctx, k, st.x, st.y, SR - 1); }
+    if (phase === 'aim' && aim) { const len = Math.hypot(aim.x, aim.y), nx = aim.x / (len || 1), ny = aim.y / (len || 1); ctx.strokeStyle = 'rgba(255,60,60,.9)'; ctx.lineWidth = 4; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(st.x + nx * (60 + len * 1.4), st.y + ny * (60 + len * 1.4)); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(st.x - aim.x, st.y - aim.y); ctx.stroke(); }
+    parts.forEach(p => { ctx.globalAlpha = p.l / 20; ctx.fillStyle = '#ffe680'; ctx.fillRect(p.x, p.y, 5, 5); }); ctx.globalAlpha = 1; floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 18); txt(f.t, f.x, f.y, 24, '#ffe680', 'center'); }); ctx.globalAlpha = 1;
+    const px = 620; txt('Carrom', px + 150, 40, 32, '#ffd84a', 'center');
+    if (mode === 'solo') { txt('Score', px + 150, 130, 24, '#ffe680', 'center'); txt(String(sc[0]), px + 150, 185, 56, '#fff', 'center'); txt('Strikes left: ' + strikes, px + 150, 260, 26, '#fff', 'center'); txt('Coins left: ' + coins.filter(c => !c.in).length, px + 150, 300, 22, '#cfe', 'center'); }
+    else { [0, 1].forEach(i => { const y = 130 + i * 110; ctx.fillStyle = turn === i ? 'rgba(255,216,74,.3)' : 'rgba(0,0,0,.3)'; ctx.fillRect(px, y - 45, 300, 90); RL.face(ctx, faces[i], px + 40, y, 26); txt(names[i] + (i ? ' (black)' : ' (white)'), px + 80, y - 14, 20, '#fff'); txt(sc[i] + ' pts', px + 80, y + 16, 26, '#ffe680'); }); }
+    txt(phase === 'aim' ? (aim ? '' : 'Drag the striker back, then let go!') : '', px + 150, 420, 18, '#fff', 'center'); if (phase === 'aim' && frame < 400) txt('Slide along the line to place • pull back to aim', px + 150, 460, 16, '#cfe', 'center');
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (state !== 'play' || phase !== 'aim') return; const q = pos(e);
+    if (Math.hypot(q.x - st.x, q.y - st.y) < 34) { aim = { x: 0, y: 0 }; placing = false; } else if (Math.abs(q.y - st.y) < 44 && q.x > OX && q.x < OX + BS) { placing = true; st.x = clamp(q.x, OX + 70, OX + BS - 70); }
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  cv.addEventListener('pointermove', e => { const q = pos(e); if (placing) st.x = clamp(q.x, OX + 70, OX + BS - 70); else if (aim) { let dx = st.x - q.x, dy = st.y - q.y; const l = Math.hypot(dx, dy); if (l > 150) { dx *= 150 / l; dy *= 150 / l; } aim = { x: dx, y: dy }; } });
+  const up = () => { if (placing) { placing = false; return; } if (!aim) return; const l = Math.hypot(aim.x, aim.y); if (l > 14 && phase === 'aim') { const sp = Math.min(26, l * 0.2); st.vx = aim.x / l * sp; st.vy = aim.y / l * sp; phase = 'roll'; RL.sfx.jump(); } aim = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  st = { x: OX + BS / 2, y: baseY(0), vx: 0, vy: 0 }; layout(); RL.loop(update, draw);
+  RL.pick(f => { faces = [f, f === 'roshan' ? 'aykiz' : 'roshan']; names = faces.map(k => RL.CH[k].name); RL.menu('🎯 Carrom', [{ emoji: '🎯', label: 'Solo challenge', val: 'solo', sub: '12 strikes • pot them all' }, { emoji: '👫', label: 'Two players', val: 'two', sub: 'white vs black coins' }], m => { mode = m; if (m === 'two') { faces = ['roshan', 'aykiz']; names = ['Roshan', 'Aykiz']; } start(); }, 'Flick the striker to pocket the coins!'); }, 'Who is playing?');
+})();
+</script>
+</body></html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Checkers</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const CS = 62, OX = 40, OY = 32, TC = ['#2f7de1', '#e8559b'];
+  let B, turn, state = 'menu', mode = 'cpu', lvl = 'hard', me = 'roshan', sel = null, legal = [], last = null, frame = 0, names, mvCount = 0, busy = false;
+  const mine = (v, p) => v && ((p === 0 && (v === 1 || v === 3)) || (p === 1 && (v === 2 || v === 4)));
+  function init() { B = Array.from({ length: 8 }, () => Array(8).fill(0)); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if ((x + y) % 2) { if (y < 3) B[y][x] = 2; else if (y > 4) B[y][x] = 1; } }
+  function dirsFor(v) { return v === 3 || v === 4 ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : (v === 1 ? [[-1, -1], [1, -1]] : [[-1, 1], [1, 1]]); }
+  function caps(bd, x, y, v, p, path, taken, out) {
+    let found = false;
+    for (const [dx, dy] of dirsFor(v)) {
+      const mx = x + dx, my = y + dy, nx = x + 2 * dx, ny = y + 2 * dy; if (nx < 0 || ny < 0 || nx > 7 || ny > 7) continue;
+      const m = bd[my][mx]; if (!m || mine(m, p) || taken.some(t => t[0] === mx && t[1] === my) || bd[ny][nx]) continue;
+      found = true; const king = v >= 3 || (p === 0 && ny === 0) || (p === 1 && ny === 7), np = path.concat([[nx, ny]]), nt = taken.concat([[mx, my]]);
+      if ((v < 3) && king) out.push({ path: np, taken: nt }); else caps(bd, nx, ny, v, p, np, nt, out);
+    }
+    if (!found && path.length > 1) out.push({ path, taken });
+  }
+  function movesFor(bd, p) {
+    const c = [], s = [];
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = bd[y][x]; if (!mine(v, p)) continue; const o = []; bd[y][x] = 0; caps(bd, x, y, v, p, [[x, y]], [], o); bd[y][x] = v; o.forEach(m => c.push(m)); if (!o.length) for (const [dx, dy] of dirsFor(v)) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < 8 && ny < 8 && !bd[ny][nx]) s.push({ path: [[x, y], [nx, ny]], taken: [] }); } }
+    return c.length ? c : s;
+  }
+  function apply(bd, m, p) { const [x, y] = m.path[0], [ex, ey] = m.path[m.path.length - 1]; let v = bd[y][x]; bd[y][x] = 0; m.taken.forEach(([tx, ty]) => { bd[ty][tx] = 0; }); if (v === 1 && ey === 0) v = 3; if (v === 2 && ey === 7) v = 4; bd[ey][ex] = v; }
+  function evalB(bd, p) { let s = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = bd[y][x]; if (!v) continue; const o = (v === 1 || v === 3) ? 0 : 1, val = v >= 3 ? 160 : 100 + (o === 0 ? 7 - y : y) * 3; s += o === p ? val : -val; } return s; }
+  function mm(bd, d, a, b, p, who) {
+    const ms = movesFor(bd, who); if (!ms.length) return who === p ? -9999 - d : 9999 + d; if (d === 0) return evalB(bd, p);
+    let best = who === p ? -1e9 : 1e9; for (const m of ms) { const nb = bd.map(r => r.slice()); apply(nb, m, who); const v = mm(nb, d - 1, a, b, p, 1 - who); if (who === p) { best = Math.max(best, v); a = Math.max(a, v); } else { best = Math.min(best, v); b = Math.min(b, v); } if (b <= a) break; }
+    return best;
+  }
+  function start() { init(); turn = 0; sel = null; legal = []; last = null; state = 'play'; mvCount = 0; busy = false; names = mode === 'cpu' ? [{ k: me, n: RL.CH[me].name }, { e: '🤖', n: 'Computer' }] : [{ k: 'roshan', n: 'Roshan' }, { k: 'aykiz', n: 'Aykiz' }]; refresh(); }
+  function refresh() {
+    legal = movesFor(B, turn);
+    if (!legal.length) return finish(1 - turn);
+    if (mode === 'cpu' && turn === 1) { busy = true; setTimeout(cpu, 650); }
+  }
+  function cpu() {
+    const depth = lvl === 'hard' ? 6 : 2; let best = null, bv = -1e9; const ms = RL.shuffle(legal);
+    for (const m of ms) { const nb = B.map(r => r.slice()); apply(nb, m, 1); const v = lvl === 'easy' && Math.random() < 0.25 ? Math.random() * 50 : mm(nb, depth - 1, -1e9, 1e9, 1, 0); if (v > bv) { bv = v; best = m; } }
+    play(best);
+  }
+  function play(m) { apply(B, m, turn); last = [m.path[0], m.path[m.path.length - 1]]; sel = null; mvCount++; m.taken.length ? RL.sfx.pop(300) : RL.sfx.tick(); turn = 1 - turn; busy = false; refresh(); }
+  function finish(winner) {
+    state = 'over'; const n = names[winner].n;
+    if (mode === 'cpu') { const won = winner === 0, left = B.flat().filter(v => mine(v, 0)).length, pts = won ? (lvl === 'hard' ? 200 : 100) + left * 10 : 15; setTimeout(() => RL.over({ id: 'checkers', title: won ? 'You win! 🎉' : 'Computer wins', sub: mvCount + ' moves', score: pts, thr: [100, 200, 300], retry: start }), 700); }
+    else { RL.sfx.win(); setTimeout(() => RL.menu(n + ' wins! 🎉', [{ emoji: '🔄', label: 'Play again', val: 1 }, { emoji: '🏠', label: 'Library', val: 2 }], v => { if (v === 1) start(); else location.href = RL.root + 'index.html'; }), 700); }
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function piece(x, y, v) {
+    const p = (v === 1 || v === 3) ? 0 : 1, s = names[p]; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(x + 2, y + 4, 25, 0, 7); ctx.fill();
+    if (s.k) RL.face(ctx, s.k, x, y, 23); else { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 23, 0, 7); ctx.fill(); ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.e, x, y + 2); }
+    ctx.lineWidth = 5; ctx.strokeStyle = TC[p]; ctx.beginPath(); ctx.arc(x, y, 25, 0, 7); ctx.stroke(); if (v >= 3) { ctx.font = '26px serif'; ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('👑', x, y - 28); }
+  }
+  function draw() {
+    frame++; const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2a1f6a'); g.addColorStop(1, '#0a1240'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#5a3a1a'; ctx.fillRect(OX - 10, OY - 10, 8 * CS + 20, 8 * CS + 20);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { ctx.fillStyle = (x + y) % 2 ? '#8a4a2a' : '#f0d8a8'; ctx.fillRect(OX + x * CS, OY + y * CS, CS, CS); }
+    if (state === 'menu') return;
+    if (last) last.forEach(([x, y]) => { ctx.fillStyle = 'rgba(255,255,100,.3)'; ctx.fillRect(OX + x * CS, OY + y * CS, CS, CS); });
+    if (sel) { ctx.fillStyle = 'rgba(100,255,150,.45)'; ctx.fillRect(OX + sel[0] * CS, OY + sel[1] * CS, CS, CS); legal.filter(m => m.path[0][0] === sel[0] && m.path[0][1] === sel[1]).forEach(m => { const e = m.path[m.path.length - 1]; ctx.fillStyle = 'rgba(255,255,100,' + (0.5 + 0.3 * Math.sin(frame / 6)) + ')'; ctx.beginPath(); ctx.arc(OX + e[0] * CS + CS / 2, OY + e[1] * CS + CS / 2, 14, 0, 7); ctx.fill(); }); }
+    else if (state === 'play' && !busy) { const starts = new Set(legal.map(m => m.path[0].join())); ctx.strokeStyle = 'rgba(255,255,100,.8)'; ctx.lineWidth = 3; starts.forEach(s => { const [x, y] = s.split(',').map(Number); ctx.strokeRect(OX + x * CS + 3, OY + y * CS + 3, CS - 6, CS - 6); }); }
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (B[y][x]) piece(OX + x * CS + CS / 2, OY + y * CS + CS / 2, B[y][x]);
+    names.forEach((s, i) => { const y = i ? 130 : 330; ctx.fillStyle = turn === i && state === 'play' ? 'rgba(255,216,74,.3)' : 'rgba(0,0,0,.3)'; ctx.fillRect(620, y - 60, 300, 120); piece(680, y - 5, i ? 2 : 1); txt(s.n, 725, y - 18, 24, '#fff'); txt(B.flat().filter(v => mine(v, i)).length + ' pieces', 725, y + 14, 20, '#cfe'); });
+    txt(state === 'play' ? (mode === 'cpu' && turn === 1 ? 'Computer is thinking…' : names[turn].n + "'s turn") : '', 770, 40, 22, '#ffe680', 'center');
+    txt('You must jump when you can!', 770, 500, 18, '#fff', 'center');
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (state !== 'play' || busy || (mode === 'cpu' && turn === 1)) return; const q = pos(e), x = Math.floor((q.x - OX) / CS), y = Math.floor((q.y - OY) / CS); if (x < 0 || y < 0 || x > 7 || y > 7) return;
+    if (sel) { const m = legal.find(m => m.path[0][0] === sel[0] && m.path[0][1] === sel[1] && m.path[m.path.length - 1][0] === x && m.path[m.path.length - 1][1] === y); if (m) return play(m); }
+    if (legal.some(m => m.path[0][0] === x && m.path[0][1] === y)) { sel = [x, y]; RL.sfx.tick(); } else sel = null;
+  });
+  names = [{ k: 'roshan' }, { e: '🤖' }]; init(); RL.loop(() => {}, draw);
+  RL.pick(f => { me = f; RL.menu('🏁 Checkers', [{ emoji: '🤖', label: 'Easy computer', val: 'ce', sub: '1 player' }, { emoji: '🔥', label: 'Hard computer', val: 'ch', sub: '1 player' }, { emoji: '👫', label: 'Roshan vs Aykiz', val: 'two', sub: '2 players' }], v => { mode = v === 'two' ? 'two' : 'cpu'; lvl = v === 'ce' ? 'easy' : 'hard'; start(); }, 'Jump over your opponent\'s pieces!'); }, 'Who is playing?');
+})();
+</script>
+</body></html>
