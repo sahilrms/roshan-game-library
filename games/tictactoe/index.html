@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tic Tac Toe</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#2a4ab0,#0a1240 75%) fixed}
+  .score{display:flex;justify-content:center;align-items:center;gap:clamp(10px,4vw,34px);margin:4px 0 8px}
+  .sc{text-align:center;font-weight:bold;font-size:22px;padding:6px 12px;border-radius:18px;background:rgba(0,0,0,.25);border:3px solid transparent}
+  .sc.turn{border-color:#ffd84a;background:rgba(255,216,74,.2)}
+  .sc img{display:block;margin:0 auto 2px}
+  #gr{display:grid;gap:8px;margin:0 auto;width:fit-content;padding:10px;background:rgba(0,0,0,.3);border-radius:22px}
+  .cell{background:rgba(255,255,255,.18);border:none;border-radius:16px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;box-shadow:inset 0 -5px 0 rgba(0,0,0,.2)}
+  .cell:active{background:rgba(255,255,255,.3)}
+  .cell img{width:84%;height:84%;border-radius:50%;object-fit:cover;animation:pp .35s}
+  .cell.win{animation:glow .5s infinite alternate;background:rgba(255,216,74,.5)}
+  @keyframes glow{to{box-shadow:0 0 22px 6px #ffd84a}}
+  .msg{text-align:center;font-weight:bold;font-size:clamp(22px,4vw,32px);min-height:42px;margin:10px 0;color:#ffe680}
+  .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const cfg = { mode: 'cpu', n: 3, lvl: 'hard', me: 'X' };
+  const KLEN = { 3: 3, 4: 4, 5: 4 };
+  const FACE = { X: 'roshan', O: 'aykiz' };
+  const ri = n => Math.floor(Math.random() * n);
+
+  function chips(id, items, key, again) {
+    const box = document.getElementById(id); box.innerHTML = '';
+    items.forEach(([v, l]) => { const b = document.createElement('button'); b.className = 'chip' + (cfg[key] === v ? ' on' : ''); b.textContent = l; b.onclick = () => { cfg[key] = v; chips(id, items, key, again); RL.sfx.tick(); if (again) again(); }; box.appendChild(b); });
+  }
+  function setup() {
+    app.innerHTML = '<h1>❌⭕ Tic Tac Toe</h1><p class="lead">Roshan is ❌ and Aykiz is ⭕</p>' +
+      '<div class="label">Who do you play against?</div><div class="chips" id="md"></div>' +
+      '<div id="cp"><div class="label">You play as</div><div class="chips" id="me"></div><div class="label">Computer level</div><div class="chips" id="lv"></div></div>' +
+      '<div class="label">Board</div><div class="chips" id="sz"></div><p class="lead" id="rule"></p><button class="big" id="go">▶ Play</button>';
+    const sync = () => { document.getElementById('cp').classList.toggle('hidden', cfg.mode !== 'cpu'); document.getElementById('rule').textContent = KLEN[cfg.n] + ' in a row wins!'; };
+    chips('md', [['cpu', '🤖 Computer'], ['two', '👫 Two players']], 'mode', sync);
+    chips('me', [['X', '❌ Roshan (goes first)'], ['O', '⭕ Aykiz']], 'me');
+    chips('lv', [['easy', '🌱 Easy'], ['hard', '🔥 Hard']], 'lvl');
+    chips('sz', [[3, '3×3'], [4, '4×4'], [5, '5×5']], 'n', sync);
+    sync(); document.getElementById('go').onclick = () => RL.ready.then(game);
+  }
+
+  function linesFor(n, k) {
+    const L = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+      const er = r + dr * (k - 1), ec = c + dc * (k - 1);
+      if (er < 0 || er >= n || ec < 0 || ec >= n) continue;
+      const l = []; for (let i = 0; i < k; i++) l.push((r + dr * i) * n + c + dc * i); L.push(l);
+    }
+    return L;
+  }
+  function game() {
+    const n = cfg.n, k = KLEN[n], LINES = linesFor(n, k);
+    const tally = { X: 0, O: 0, D: 0 };
+    let b, turn, over, round = 0, starter = 'X', busy = false;
+    app.innerHTML = '<div class="score"><div class="sc" id="sX"></div><div class="sc" id="sD">🤝<br>Draws<br><b id="vD">0</b></div><div class="sc" id="sO"></div></div><div class="msg" id="msg"></div><div id="gr"></div><div class="row" style="margin-top:14px"><button class="chip" id="again">🔄 New round</button><button class="chip" id="chg">⚙️ Settings</button></div>';
+    const $ = id => document.getElementById(id);
+    ['X', 'O'].forEach(m => { const d = $('s' + m); d.appendChild(RL.faceImg(FACE[m], 54)); d.insertAdjacentHTML('beforeend', RL.CH[FACE[m]].name + (cfg.mode === 'cpu' ? (cfg.me === m ? ' (you)' : ' 🤖') : '') + '<br><b id="v' + m + '">0</b>'); });
+    const cs = Math.max(44, Math.min(130, Math.floor(Math.min((innerWidth - 60) / n, (innerHeight - 330) / n)) - 8));
+    const gr = $('gr'); gr.style.gridTemplateColumns = 'repeat(' + n + ',' + cs + 'px)';
+    for (let i = 0; i < n * n; i++) { const c = document.createElement('button'); c.className = 'cell'; c.style.width = c.style.height = cs + 'px'; c.onclick = () => human(i); gr.appendChild(c); }
+    const cells = [...gr.children];
+    const isCpu = m => cfg.mode === 'cpu' && m !== cfg.me;
+
+    function winnerOf(bd) {
+      for (const l of LINES) { const m = bd[l[0]]; if (m && l.every(i => bd[i] === m)) return { m, l }; }
+      return null;
+    }
+    function newRound() {
+      b = Array(n * n).fill(''); over = false; busy = false; turn = starter; round++;
+      cells.forEach(c => { c.innerHTML = ''; c.classList.remove('win'); });
+      status(); if (isCpu(turn)) cpuTurn();
+    }
+    function status() {
+      $('sX').classList.toggle('turn', !over && turn === 'X'); $('sO').classList.toggle('turn', !over && turn === 'O');
+      $('msg').textContent = over ? $('msg').textContent : (isCpu(turn) ? '🤔 ' + RL.CH[FACE[turn]].name + ' is thinking…' : RL.CH[FACE[turn]].name + "'s turn!");
+    }
+    function place(i, m) {
+      b[i] = m; const im = RL.faceImg(FACE[m], 100); im.style.width = im.style.height = '84%'; im.style.border = '5px solid ' + RL.CH[FACE[m]].color; cells[i].appendChild(im);
+      RL.sfx.pop(m === 'X' ? 440 : 600);
+      const w = winnerOf(b);
+      if (w) { over = true; w.l.forEach(j => cells[j].classList.add('win')); tally[m]++; $('v' + m).textContent = tally[m]; $('msg').textContent = '🎉 ' + RL.CH[FACE[m]].name + ' wins!'; RL.sfx.win(); finish(m); }
+      else if (b.every(x => x)) { over = true; tally.D++; $('vD').textContent = tally.D; $('msg').textContent = "🤝 It's a draw!"; RL.sfx.ok(); finish('D'); }
+      else { turn = m === 'X' ? 'O' : 'X'; }
+      status();
+    }
+    function finish(res) {
+      starter = starter === 'X' ? 'O' : 'X';
+      if (cfg.mode === 'cpu') {
+        const mult = (cfg.lvl === 'hard' ? 2 : 1) * (n > 3 ? 1.5 : 1);
+        const pts = res === cfg.me ? Math.round(100 * mult) : res === 'D' ? 40 : 0;
+        RL.finish('tictactoe', pts, [100, 200, 300]);
+      }
+      setTimeout(() => { if (over) newRound(); }, 2600);
+    }
+    function human(i) { if (over || busy || b[i] || isCpu(turn)) return; place(i, turn); if (!over && isCpu(turn)) cpuTurn(); }
+    function cpuTurn() { busy = true; const m = turn, my = round; setTimeout(() => { if (over || my !== round) return; place(aiMove(m), m); busy = false; }, 550); }
+
+    function aiMove(m) {
+      const o = m === 'X' ? 'O' : 'X', empt = []; b.forEach((v, i) => { if (!v) empt.push(i); });
+      const rnd = a => a[ri(a.length)];
+      if (cfg.lvl === 'easy' && Math.random() < 0.6) return rnd(empt);
+      for (const e of empt) { b[e] = m; const w = winnerOf(b); b[e] = ''; if (w) return e; }
+      for (const e of empt) { b[e] = o; const w = winnerOf(b); b[e] = ''; if (w) return e; }
+      if (cfg.lvl === 'easy') return rnd(empt);
+      if (n === 3) {
+        if (empt.length === 9) return rnd([0, 2, 4, 6, 8]);
+        let best = -99, bm = [];
+        for (const e of empt) { b[e] = m; const v = mm(m === 'X' ? 'O' : 'X', m, o, 1); b[e] = ''; if (v > best) { best = v; bm = [e]; } else if (v === best) bm.push(e); }
+        return rnd(bm);
+      }
+      const sc = empt.map(e => {
+        let s = 0; const r = Math.floor(e / n), c = e % n; s += 3 - (Math.abs(r - (n - 1) / 2) + Math.abs(c - (n - 1) / 2));
+        for (const l of LINES) {
+          if (!l.includes(e)) continue;
+          let mine = 0, opp = 0; l.forEach(i => { if (b[i] === m) mine++; else if (b[i] === o) opp++; });
+          if (opp === 0) s += Math.pow(9, mine); if (mine === 0) s += Math.pow(8, opp);
+        }
+        return s;
+      });
+      const mx = Math.max(...sc); return rnd(empt.filter((e, i) => sc[i] === mx));
+    }
+    function mm(turnM, me, opp, depth) {
+      const w = winnerOf(b); if (w) return w.m === me ? 10 - depth : depth - 10;
+      let any = false, best = turnM === me ? -99 : 99;
+      for (let i = 0; i < 9; i++) {
+        if (b[i]) continue; any = true; b[i] = turnM;
+        const v = mm(turnM === me ? opp : me, me, opp, depth + 1); b[i] = '';
+        best = turnM === me ? Math.max(best, v) : Math.min(best, v);
+      }
+      return any ? best : 0;
+    }
+    $('again').onclick = () => { starter = 'X'; newRound(); };
+    $('chg').onclick = setup;
+    newRound();
+  }
+  setup();
+})();
+</script>
+</body></html>

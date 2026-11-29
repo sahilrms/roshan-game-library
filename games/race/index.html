@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Car Race</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand, clamp = RL.clamp;
+  const X0 = 270, X1 = 690, LW = 105;
+  const COLORS = ['#e63946', '#ffd84a', '#4cc9ff', '#5ae07a', '#ff9a3c', '#b46cff', '#fff'];
+  let ch = 'roshan', state = 'menu';
+  let p, tx, S, traffic, items, lives, dist, coins, frame, spawnT, itemT, nitro, inv, floats, shake;
+  const keys = new Set();
+  traffic = []; items = []; floats = []; dist = 0; frame = 0; S = 8; shake = 0; nitro = 0; inv = 0; lives = 3; coins = 0; tx = 480;
+
+  function start() {
+    p = { x: 480, y: 430, w: 54, h: 96, tilt: 0 }; tx = 480; S = 8; traffic = []; items = []; floats = [];
+    lives = 3; dist = 0; coins = 0; frame = 0; spawnT = 200; itemT = 150; nitro = 0; inv = 0; shake = 0; state = 'play';
+  }
+  function lx(l) { return X0 + LW * (l + 0.5); }
+  function update() {
+    if (state !== 'play') return;
+    frame++; if (inv > 0) inv--; if (shake > 0) shake--;
+    const base = Math.min(17, 8 + dist / 1800);
+    const target = base + (nitro > 0 ? 6 : 0);
+    S += (target - S) * 0.05; if (nitro > 0) nitro--;
+    dist += S / 10;
+    if (keys.has('ArrowLeft') || keys.has('a')) tx -= 10; if (keys.has('ArrowRight') || keys.has('d')) tx += 10;
+    tx = clamp(tx, X0 + 32, X1 - 32);
+    const dx = clamp(tx - p.x, -11, 11); p.x += dx; p.tilt += (dx * 0.012 - p.tilt) * 0.3;
+    spawnT -= S; itemT -= S;
+    if (spawnT <= 0) {
+      const l = Math.floor(Math.random() * 4);
+      const cone = Math.random() < 0.18;
+      traffic.push({ x: lx(l) + R(-10, 10), y: -130, v: cone ? 0 : R(3, 6.5), w: cone ? 40 : 54, h: cone ? 40 : 96, c: COLORS[Math.floor(Math.random() * COLORS.length)], cone, l });
+      if (S > 11 && Math.random() < 0.45) { let l2 = (l + 1 + Math.floor(Math.random() * 3)) % 4; traffic.push({ x: lx(l2) + R(-10, 10), y: -150, v: R(3, 6.5), w: 54, h: 96, c: COLORS[Math.floor(Math.random() * COLORS.length)], cone: false, l: l2 }); }
+      spawnT = 280 + S * 9 + R(0, 120);
+    }
+    if (itemT <= 0) {
+      const l = Math.floor(Math.random() * 4);
+      if (Math.random() < 0.12) items.push({ t: 'nitro', x: lx(l), y: -40 });
+      else for (let i = 0; i < 5; i++) items.push({ t: 'coin', x: lx(l), y: -40 - i * 50 });
+      itemT = 380 + R(0, 300);
+    }
+    traffic.forEach(t => { t.y += S - t.v; }); items.forEach(i => { i.y += S; });
+    traffic = traffic.filter(t => t.y < H + 160); items = items.filter(i => i.y < H + 60);
+    traffic.forEach(t => {
+      if (t.hit) return;
+      if (Math.abs(p.x - t.x) < (p.w + t.w) / 2 - 8 && Math.abs(p.y - t.y) < (p.h + t.h) / 2 - 10) {
+        if (nitro > 0) { t.hit = true; t.vy = 1; floats.push({ t: 'SMASH!', x: t.x, y: t.y, l: 40 }); RL.sfx.pop(250); return; }
+        if (inv <= 0) {
+          t.hit = true; lives--; inv = 110; shake = 16; S = Math.max(6, S - 4); RL.sfx.hit(); floats.push({ t: 'CRASH!', x: p.x, y: p.y - 60, l: 40 });
+          if (lives <= 0) { state = 'over'; RL.over({ id: 'race', title: 'Race over!', sub: Math.floor(dist) + ' metres • ' + coins + ' coins', score: Math.floor(dist) + coins * 10, thr: [300, 800, 1500], retry: start }); }
+        }
+      }
+    });
+    traffic = traffic.filter(t => !(t.hit && t.cone));
+    items = items.filter(i => {
+      if (Math.abs(p.x - i.x) < 40 && Math.abs(p.y - i.y) < 70) {
+        if (i.t === 'coin') { coins++; RL.sfx.coin(); } else { nitro = 240; RL.sfx.win(); floats.push({ t: '⚡ NITRO!', x: p.x, y: p.y - 70, l: 60 }); }
+        return false;
+      }
+      return true;
+    });
+    floats.forEach(f => { f.y -= 1; f.l--; }); floats = floats.filter(f => f.l > 0);
+  }
+
+  function carShape(x, y, w, h, color, face, tilt, alpha) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt || 0); ctx.globalAlpha = alpha == null ? 1 : alpha;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-w / 2 + 4, -h / 2 + 6, w, h);
+    ctx.fillStyle = '#222'; ctx.fillRect(-w / 2 - 4, -h / 2 + 12, 8, 22); ctx.fillRect(w / 2 - 4, -h / 2 + 12, 8, 22); ctx.fillRect(-w / 2 - 4, h / 2 - 34, 8, 22); ctx.fillRect(w / 2 - 4, h / 2 - 34, 8, 22);
+    const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, color); g.addColorStop(0.5, '#ffffff55'); g.addColorStop(1, color);
+    ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-w / 2, -h / 2, w, h, 14) : ctx.rect(-w / 2, -h / 2, w, h); ctx.fill();
+    ctx.fillStyle = g; ctx.globalAlpha *= 0.5; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.globalAlpha = alpha == null ? 1 : alpha;
+    ctx.fillStyle = '#233'; ctx.fillRect(-w / 2 + 6, -h / 2 + 14, w - 12, 16); ctx.fillRect(-w / 2 + 6, h / 2 - 26, w - 12, 12);
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(-w / 2 + 8, -h / 2 + 16, 10, 5);
+    ctx.fillStyle = '#fff6a0'; ctx.fillRect(-w / 2 + 4, -h / 2 + 2, 10, 6); ctx.fillRect(w / 2 - 14, -h / 2 + 2, 10, 6);
+    ctx.fillStyle = '#ff3b3b'; ctx.fillRect(-w / 2 + 4, h / 2 - 7, 10, 5); ctx.fillRect(w / 2 - 14, h / 2 - 7, 10, 5);
+    if (face) RL.face(ctx, face, 0, 4, 18);
+    ctx.restore();
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+
+  function draw() {
+    ctx.save(); if (shake > 0) ctx.translate(R(-5, 5), R(-5, 5));
+    const off = dist * 10;
+    ctx.fillStyle = '#4fae4a'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(0,0,0,.08)'; for (let y = -80; y < H; y += 80) { ctx.fillRect(0, (y + off % 80), X0, 40); ctx.fillRect(X1, (y + off % 80), W - X1, 40); }
+    for (let i = 0; i < 8; i++) { const y = ((i * 150 + off) % (H + 160)) - 80; ctx.font = '60px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i % 3 ? '🌳' : '🌲', 90 + (i % 3) * 60, y); ctx.fillText(i % 2 ? '🌳' : '🌲', 780 + (i % 3) * 55, (y + 70) % (H + 160)); }
+    ctx.fillStyle = '#e8e8e8'; ctx.fillRect(X0 - 12, 0, 12, H); ctx.fillRect(X1, 0, 12, H);
+    ctx.fillStyle = '#3a3d45'; ctx.fillRect(X0, 0, X1 - X0, H);
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; for (let y = -60; y < H; y += 60) { ctx.fillRect(X0, y + off % 60, X1 - X0, 2); }
+    ctx.fillStyle = '#fff'; for (let l = 1; l < 4; l++) for (let y = -80; y < H; y += 80) ctx.fillRect(X0 + LW * l - 3, y + off % 80, 6, 44);
+    if (state !== 'menu') {
+      items.forEach(i => { if (i.t === 'coin') { const w = Math.abs(Math.cos(frame / 12 + i.y * 0.02)) * 10 + 3; ctx.fillStyle = '#a87000'; ctx.beginPath(); ctx.ellipse(i.x + 2, i.y + 3, w + 1, 13, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.ellipse(i.x, i.y, w, 13, 0, 0, 7); ctx.fill(); } else { ctx.fillStyle = 'rgba(255,255,100,.4)'; ctx.beginPath(); ctx.arc(i.x, i.y, 30, 0, 7); ctx.fill(); ctx.font = '40px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⚡', i.x, i.y); } });
+      traffic.forEach(t => { if (t.cone) { ctx.font = '44px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🚧', t.x, t.y); } else carShape(t.x, t.y, t.w, t.h, t.c, null, 0, t.hit ? 0.4 : 1); });
+      if (nitro > 0) { ctx.fillStyle = 'rgba(255,170,40,.7)'; ctx.beginPath(); ctx.moveTo(p.x - 14, p.y + 48); ctx.lineTo(p.x + 14, p.y + 48); ctx.lineTo(p.x, p.y + 100 + Math.random() * 24); ctx.fill(); }
+      if (!(inv > 0 && Math.floor(inv / 5) % 2)) carShape(p.x, p.y, p.w, p.h, RL.CH[ch].color, ch, p.tilt);
+      if (S > 12) { ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; for (let i = 0; i < 10; i++) { const x = X0 + R(0, X1 - X0), y = R(0, H); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 30 + S * 2); ctx.stroke(); } }
+      floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 20); txt(f.t, f.x, f.y, 30, '#ffe680', 'center'); }); ctx.globalAlpha = 1;
+      for (let i = 0; i < lives; i++) txt('♥', 130 + i * 30, 30, 30, '#ff5a7a');
+      txt(Math.floor(dist) + ' m', W - 20, 30, 28, '#fff', 'right');
+      txt('🪙 ' + coins, W - 20, 64, 22, '#ffe680', 'right');
+      txt(Math.round(S * 10) + ' km/h', 20, H - 24, 26, '#fff');
+      if (nitro > 0) { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(20, H - 62, 160, 14); ctx.fillStyle = '#ffb02e'; ctx.fillRect(20, H - 62, 160 * nitro / 240, 14); }
+      if (frame < 220 && state === 'play') { ctx.globalAlpha = Math.min(1, (220 - frame) / 40); txt('Drag left & right to steer • grab coins & ⚡', W / 2, 120, 26, '#fff', 'center'); ctx.globalAlpha = 1; }
+    }
+    ctx.restore();
+  }
+  function steer(e) { tx = pos(e).x; }
+  let down = false;
+  cv.addEventListener('pointerdown', e => { down = true; steer(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {}; });
+  cv.addEventListener('pointermove', e => { if (down || e.pointerType === 'mouse') steer(e); });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false; }));
+  addEventListener('keydown', e => { keys.add(e.key); if (e.key.startsWith('Arrow')) e.preventDefault(); });
+  addEventListener('keyup', e => keys.delete(e.key));
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Who is driving?');
+})();
+</script>
+</body></html>

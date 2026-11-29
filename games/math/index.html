@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Math Monsters</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#4a2a9a,#150f3f 70%) fixed}
+  .arena{display:flex;align-items:flex-end;justify-content:space-around;margin:6px 0 4px;min-height:170px}
+  .hero{text-align:center;position:relative}
+  .hero .sw{position:absolute;right:-34px;top:30px;font-size:46px;transition:transform .2s}
+  .hero.atk .sw{transform:translateX(70px) rotate(40deg)}
+  .vs{font-size:40px;opacity:.7;align-self:center}
+  .mon{text-align:center;transition:transform .15s}
+  .mon .me{font-size:clamp(84px,17vw,130px);line-height:1;filter:drop-shadow(0 8px 6px rgba(0,0,0,.4));display:inline-block;animation:flt 2.4s ease-in-out infinite}
+  @keyframes flt{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .mon.hit .me{animation:none;filter:brightness(2) drop-shadow(0 0 14px #fff);transform:translateX(14px) rotate(8deg)}
+  .mon.die .me{animation:none;transform:scale(0) rotate(360deg);transition:transform .5s}
+  .hp{width:150px;height:16px;background:rgba(0,0,0,.4);border-radius:9px;margin:0 auto 4px;overflow:hidden;border:2px solid #fff}
+  .hp i{display:block;height:100%;background:linear-gradient(#ff7a7a,#e63946);transition:width .3s}
+  .nm{font-weight:bold;font-size:18px}
+  .tb{height:12px;background:rgba(0,0,0,.4);border-radius:8px;overflow:hidden;margin:6px 0}
+  .tb i{display:block;height:100%;background:linear-gradient(90deg,#5ae07a,#ffd84a);width:100%}
+  .q{text-align:center;font-size:clamp(40px,9vw,72px);font-weight:bold;margin:6px 0 10px;text-shadow:0 4px 0 rgba(0,0,0,.4)}
+  .ans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .ans button{padding:16px 6px;font-size:clamp(28px,6vw,44px);font-weight:bold;border-radius:22px;border:4px solid #fff;background:linear-gradient(#6a8cff,#3a56d0);color:#fff;box-shadow:0 6px 0 #25368f;cursor:pointer;touch-action:manipulation}
+  .ans button:active{transform:translateY(4px);box-shadow:0 2px 0 #25368f}
+  .ans button.good{background:linear-gradient(#5ae07a,#2fa84f);box-shadow:0 6px 0 #1d7a38}
+  .ans button.bad{background:linear-gradient(#ff7a7a,#c4224a);box-shadow:0 6px 0 #8a1530}
+  .toast{text-align:center;font-weight:bold;font-size:24px;height:30px;color:#ffe680}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const cfg = { op: 'mix', lvl: 1, hero: 'roshan' };
+  const MON = [['👾', 'Blobby'], ['👹', 'Grumpus'], ['🐉', 'Drago'], ['🦖', 'Rexy'], ['🧟', 'Zombo'], ['👻', 'Boo'], ['🤖', 'Botz'], ['🦂', 'Scorp'], ['🐙', 'Inky'], ['👽', 'Alien Al']];
+  const TIME = [15, 11, 9];
+  const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  let timer = null;
+
+  function chips(id, items, key, after) {
+    const box = document.getElementById(id); box.innerHTML = '';
+    items.forEach(([v, l]) => {
+      const b = document.createElement('button'); b.className = 'chip' + (cfg[key] === v ? ' on' : ''); b.textContent = l;
+      b.onclick = () => { cfg[key] = v; chips(id, items, key, after); RL.sfx.tick(); }; box.appendChild(b);
+    });
+  }
+  function setup() {
+    clearInterval(timer);
+    app.innerHTML = '<h1>👾 Math Monsters</h1><p class="lead">Solve the sums to defeat 10 monsters!</p>' +
+      '<div class="label">Pick a challenge</div><div class="chips" id="ops"></div>' +
+      '<div class="label">How hard?</div><div class="chips" id="lv"></div>' +
+      '<div class="label">Your hero</div><div class="chips" id="hr"></div>' +
+      '<button class="big" id="go">⚔️ Fight!</button>';
+    chips('ops', [['add', '➕ Add'], ['sub', '➖ Subtract'], ['mul', '✖️ Times'], ['div', '➗ Divide'], ['mix', '🎲 Mix']], 'op');
+    chips('lv', [[1, '🌱 Easy'], [2, '🌿 Medium'], [3, '🌳 Hard']], 'lvl');
+    chips('hr', [['roshan', 'Roshan'], ['aykiz', 'Aykiz']], 'hero');
+    document.getElementById('go').onclick = battle;
+  }
+  function gen() {
+    let op = cfg.op; if (op === 'mix') op = ['add', 'sub', 'mul', 'div'][ri(0, 3)];
+    const L = cfg.lvl; let a, b, ans, sym;
+    if (op === 'add') { const [x0, x1, y0, y1] = [[2, 12, 2, 12], [10, 60, 10, 60], [100, 500, 50, 400]][L - 1]; a = ri(x0, x1); b = ri(y0, y1); ans = a + b; sym = '+'; }
+    else if (op === 'sub') { const [x0, x1] = [[6, 20], [30, 100], [200, 900]][L - 1]; a = ri(x0, x1); b = ri(Math.min(2, a - 1), Math.max(2, Math.floor(a * (L === 1 ? 0.8 : 0.7)))); ans = a - b; sym = '−'; }
+    else if (op === 'mul') { const m = [5, 9, 12][L - 1]; a = ri(2, m); b = ri(2, m); ans = a * b; sym = '×'; }
+    else { const m = [5, 9, 12][L - 1]; b = ri(2, m); ans = ri(2, m); a = b * ans; sym = '÷'; }
+    const opts = new Set([ans]);
+    const deltas = op === 'mul' ? [a, b, 1, 2, 10, -a, -b] : op === 'div' ? [1, 2, 3, -1, -2] : [1, 2, 10, -1, -2, -10, 5, -5, 11, 9];
+    const ds = RL.shuffle(deltas);
+    for (const d of ds) { const v = ans + d; if (v > 0 && !opts.has(v)) opts.add(v); if (opts.size >= 4) break; }
+    while (opts.size < 4) opts.add(ans + ri(3, 15));
+    return { text: a + ' ' + sym + ' ' + b + ' = ?', ans, opts: RL.shuffle([...opts]) };
+  }
+
+  function battle() {
+    let hearts = 5, mi = 0, hp = 3, streak = 0, score = 0, tleft = 0, tmax = TIME[cfg.lvl - 1] * 1000, locked = true, cur;
+    app.innerHTML = '<div class="bar"><span id="hr">❤️❤️❤️❤️❤️</span><span id="sc">0</span><span id="st"></span></div>' +
+      '<div class="arena"><div class="hero" id="hero"></div><div class="vs">⚔️</div><div class="mon" id="mon"><div class="hp"><i id="hpb" style="width:100%"></i></div><div class="me" id="me"></div><div class="nm" id="mn"></div></div></div>' +
+      '<div class="tb"><i id="tb"></i></div><div class="toast" id="ts"></div><div class="q" id="q"></div><div class="ans" id="ans"></div>';
+    const $ = id => document.getElementById(id);
+    RL.ready.then(() => { const h = $('hero'); h.appendChild(RL.faceImg(cfg.hero, 96)); h.insertAdjacentHTML('beforeend', '<span class="sw">🗡️</span><div class="nm">' + RL.CH[cfg.hero].name + '</div>'); });
+    function showMon() { $('me').textContent = MON[mi][0]; $('mn').textContent = 'Monster ' + (mi + 1) + '/10: ' + MON[mi][1]; $('mon').className = 'mon'; $('hpb').style.width = '100%'; }
+    function hud() { $('hr').textContent = '❤️'.repeat(hearts) + '🖤'.repeat(5 - hearts); $('sc').textContent = '⭐ ' + score; $('st').textContent = streak > 1 ? '🔥 x' + streak : ''; }
+    function ask() {
+      cur = gen(); $('q').textContent = cur.text; locked = false; tleft = tmax;
+      const box = $('ans'); box.innerHTML = '';
+      cur.opts.forEach(o => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => answer(o, b); box.appendChild(b); });
+      clearInterval(timer); timer = setInterval(() => { tleft -= 50; $('tb').style.width = Math.max(0, tleft / tmax * 100) + '%'; if (tleft <= 0) { clearInterval(timer); answer(null); } }, 50);
+    }
+    function answer(v, btn) {
+      if (locked) return; locked = true; clearInterval(timer);
+      const ok = v === cur.ans;
+      [...$('ans').children].forEach(b => { if (+b.textContent === cur.ans) b.classList.add('good'); });
+      if (ok) {
+        streak++; const bonus = Math.ceil(tleft / tmax * 50); score += 50 + bonus + Math.min(streak, 10) * 5; RL.sfx.ok();
+        $('hero').classList.add('atk'); setTimeout(() => $('hero').classList.remove('atk'), 300);
+        $('mon').classList.add('hit'); hp--; $('hpb').style.width = (hp / 3 * 100) + '%';
+        setTimeout(() => $('mon').classList.remove('hit'), 300);
+        $('ts').textContent = streak >= 3 ? '🔥 ' + streak + ' in a row!' : '💥 Hit!';
+        hud();
+        if (hp <= 0) {
+          score += 100; $('ts').textContent = '🎉 ' + MON[mi][1] + ' defeated! +100'; hud(); RL.sfx.win();
+          setTimeout(() => $('mon').classList.add('die'), 350);
+          setTimeout(() => { mi++; if (mi >= 10) return finish(true); hp = 3; showMon(); $('ts').textContent = ''; ask(); }, 1100);
+        } else setTimeout(() => { $('ts').textContent = ''; ask(); }, 800);
+      } else {
+        if (btn) btn.classList.add('bad'); streak = 0; hearts--; RL.sfx.bad(); hud();
+        $('hero').classList.add('shake'); setTimeout(() => $('hero').classList.remove('shake'), 400);
+        $('ts').textContent = v === null ? '⏰ Too slow!' : '😮 Oops! It was ' + cur.ans;
+        if (hearts <= 0) return setTimeout(() => finish(false), 1100);
+        setTimeout(() => { $('ts').textContent = ''; ask(); }, 1300);
+      }
+    }
+    function finish(win) {
+      clearInterval(timer);
+      RL.over({ id: 'math', title: win ? 'All monsters defeated! 🏆' : 'Good fight!', sub: 'Monsters beaten: ' + (win ? 10 : mi), score, thr: [800, 1800, 3000], retry: setup });
+    }
+    showMon(); hud(); ask();
+  }
+  setup();
+})();
+</script>
+</body></html>

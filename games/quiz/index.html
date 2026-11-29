@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Quiz Time</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#c43a3a,#3a0f2a 75%) fixed}
+  .tb{height:12px;background:rgba(0,0,0,.4);border-radius:8px;overflow:hidden;margin:6px 0 14px}
+  .tb i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#5ae07a,#ffd84a,#ff6a6a)}
+  .q{text-align:center;font-size:clamp(24px,5vw,40px);font-weight:bold;margin:10px 0 18px;min-height:100px;display:flex;align-items:center;justify-content:center;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+  .ans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:520px){.ans{grid-template-columns:1fr}}
+  .ans button{padding:16px 10px;font-size:clamp(18px,3.6vw,28px);font-weight:bold;border-radius:20px;border:4px solid #fff;background:linear-gradient(#ff8a7a,#d63a4a);color:#fff;box-shadow:0 6px 0 #8a1f30;cursor:pointer;touch-action:manipulation}
+  .ans button:active{transform:translateY(4px);box-shadow:0 2px 0 #8a1f30}
+  .ans button.good{background:linear-gradient(#5ae07a,#2fa84f);box-shadow:0 6px 0 #1d7a38}
+  .ans button.bad{background:linear-gradient(#777,#444);box-shadow:0 6px 0 #222}
+  .ans button.gone{visibility:hidden}
+  .toast{text-align:center;font-weight:bold;font-size:24px;height:32px;color:#ffe680;margin-top:12px}
+  .hb{padding:8px 14px;border-radius:20px;border:3px solid #fff;background:rgba(255,255,255,.15);color:#fff;font-weight:bold;font-size:16px;cursor:pointer}
+  .hb:disabled{opacity:.4}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  // [question, correct answer, wrong, wrong, wrong]
+  const Q = {
+    animals: [
+      ['Which animal is the tallest in the world?', 'Giraffe', 'Elephant', 'Camel', 'Horse'],
+      ['How many legs does a spider have?', '8', '6', '10', '4'],
+      ['Which is the largest animal on Earth?', 'Blue whale', 'Elephant', 'Shark', 'Giraffe'],
+      ["Which animal is called the 'King of the Jungle'?", 'Lion', 'Tiger', 'Elephant', 'Bear'],
+      ['What is a baby cat called?', 'Kitten', 'Puppy', 'Cub', 'Calf'],
+      ['Which bird cannot fly?', 'Penguin', 'Eagle', 'Parrot', 'Crow'],
+      ['What do pandas mostly eat?', 'Bamboo', 'Fish', 'Meat', 'Grass'],
+      ['Which animal is the fastest on land?', 'Cheetah', 'Lion', 'Horse', 'Rabbit'],
+      ['Which animal has a long trunk?', 'Elephant', 'Rhino', 'Hippo', 'Giraffe'],
+      ['What is a baby dog called?', 'Puppy', 'Kitten', 'Calf', 'Foal'],
+      ['How many hearts does an octopus have?', '3', '1', '2', '4'],
+      ['Which insect makes honey?', 'Bee', 'Ant', 'Butterfly', 'Ladybird']
+    ],
+    space: [
+      ['Which planet do we live on?', 'Earth', 'Mars', 'Venus', 'Jupiter'],
+      ['Which is the biggest planet?', 'Jupiter', 'Saturn', 'Earth', 'Mars'],
+      ['Which planet is known as the Red Planet?', 'Mars', 'Venus', 'Mercury', 'Neptune'],
+      ['What is at the centre of our solar system?', 'The Sun', 'The Moon', 'Earth', 'Mars'],
+      ['How many planets are in our solar system?', '8', '7', '9', '10'],
+      ['Which planet has big rings?', 'Saturn', 'Mars', 'Earth', 'Mercury'],
+      ['What do we call a person who travels to space?', 'Astronaut', 'Pilot', 'Sailor', 'Scientist'],
+      ['Which is the closest star to Earth?', 'The Sun', 'Polaris', 'Sirius', 'Betelgeuse'],
+      ['Which planet is closest to the Sun?', 'Mercury', 'Venus', 'Earth', 'Mars'],
+      ['Who was the first person to walk on the Moon?', 'Neil Armstrong', 'Yuri Gagarin', 'Kalpana Chawla', 'Rakesh Sharma'],
+      ['What goes around the Earth?', 'The Moon', 'The Sun', 'Mars', 'A star'],
+      ['What force keeps us on the ground?', 'Gravity', 'Magnetism', 'Wind', 'Light']
+    ],
+    sports: [
+      ['How many players are in a cricket team on the field?', '11', '9', '10', '12'],
+      ['How many players are in a football team on the pitch?', '11', '9', '10', '12'],
+      ['How many runs is a six worth in cricket?', '6', '4', '5', '8'],
+      ['Which sport uses a racket and a shuttlecock?', 'Badminton', 'Tennis', 'Squash', 'Golf'],
+      ['In which sport do you do a slam dunk?', 'Basketball', 'Volleyball', 'Football', 'Hockey'],
+      ['How many rings are on the Olympic flag?', '5', '4', '6', '7'],
+      ['Which sport is played at Wimbledon?', 'Tennis', 'Cricket', 'Golf', 'Hockey'],
+      ['What colour card does a referee show as a warning?', 'Yellow', 'Blue', 'Green', 'Purple'],
+      ['How many stumps are there in cricket?', '3', '2', '4', '5'],
+      ['Which country hosted the 2022 football World Cup?', 'Qatar', 'Brazil', 'Russia', 'India'],
+      ['Which sport do you do in a pool?', 'Swimming', 'Cricket', 'Judo', 'Boxing'],
+      ['How many minutes is each half of a football match?', '45', '30', '60', '20']
+    ],
+    world: [
+      ['What is the capital of India?', 'New Delhi', 'Mumbai', 'Kolkata', 'Chennai'],
+      ['Which is the largest ocean?', 'Pacific Ocean', 'Atlantic Ocean', 'Indian Ocean', 'Arctic Ocean'],
+      ['How many continents are there?', '7', '5', '6', '8'],
+      ['Which is the tallest mountain?', 'Mount Everest', 'K2', 'Kilimanjaro', 'Mont Blanc'],
+      ['What colours are on the Indian flag?', 'Saffron, white and green', 'Red, white and blue', 'Green, yellow and red', 'Blue, white and orange'],
+      ['Which country is famous for its pyramids?', 'Egypt', 'Japan', 'Brazil', 'Canada'],
+      ['In which city is the Eiffel Tower?', 'Paris', 'London', 'Rome', 'Dubai'],
+      ['Which is the biggest country by area?', 'Russia', 'India', 'China', 'Brazil'],
+      ['What is the capital of Japan?', 'Tokyo', 'Beijing', 'Seoul', 'Osaka'],
+      ['Which country is shaped like a boot?', 'Italy', 'Spain', 'France', 'Greece'],
+      ['Which is the largest hot desert?', 'Sahara', 'Gobi', 'Thar', 'Kalahari'],
+      ['What money is used in India?', 'Rupee', 'Dollar', 'Euro', 'Yen']
+    ],
+    science: [
+      ['What do plants need to make their food?', 'Sunlight', 'Sand', 'Plastic', 'Ice'],
+      ['Which gas do we breathe in to stay alive?', 'Oxygen', 'Helium', 'Smoke', 'Steam'],
+      ['What is water made of?', 'Hydrogen and oxygen', 'Salt and sugar', 'Sand and air', 'Gold and iron'],
+      ['How many bones does an adult human have?', '206', '106', '306', '150'],
+      ['Which organ pumps blood around the body?', 'Heart', 'Brain', 'Lungs', 'Stomach'],
+      ['What is frozen water called?', 'Ice', 'Steam', 'Fog', 'Cloud'],
+      ['Which sense do we use our ears for?', 'Hearing', 'Seeing', 'Smelling', 'Tasting'],
+      ['Which part of a plant takes in water from the soil?', 'Roots', 'Leaves', 'Flowers', 'Fruit'],
+      ['What is the hardest natural substance?', 'Diamond', 'Gold', 'Iron', 'Wood'],
+      ['What do magnets attract?', 'Iron', 'Wood', 'Paper', 'Glass'],
+      ['How many colours are in a rainbow?', '7', '5', '6', '8'],
+      ['What does a caterpillar turn into?', 'A butterfly', 'A bee', 'A beetle', 'A bird']
+    ],
+    food: [
+      ['Which fruit is yellow and curved?', 'Banana', 'Apple', 'Grape', 'Orange'],
+      ['Which vegetable can make you cry when you cut it?', 'Onion', 'Carrot', 'Potato', 'Tomato'],
+      ['Which season is the hottest?', 'Summer', 'Winter', 'Autumn', 'Spring'],
+      ['What is a baby frog called?', 'Tadpole', 'Chick', 'Calf', 'Larva'],
+      ['Which fruit is called the King of Fruits in India?', 'Mango', 'Banana', 'Apple', 'Orange'],
+      ['Coconuts grow on which tree?', 'Palm tree', 'Oak tree', 'Pine tree', 'Rose bush'],
+      ['What is a group of lions called?', 'A pride', 'A herd', 'A flock', 'A pack'],
+      ['Which fruit has its seeds on the outside?', 'Strawberry', 'Grape', 'Mango', 'Cherry'],
+      ['Which food is made from milk?', 'Cheese', 'Bread', 'Rice', 'Noodles'],
+      ['What colour is a ripe tomato?', 'Red', 'Blue', 'Purple', 'White'],
+      ['How many days are there in a week?', '7', '5', '6', '8'],
+      ['Which fruit is said to keep the doctor away?', 'Apple', 'Mango', 'Pear', 'Lemon']
+    ]
+  };
+  const CATS = [['mix', '🎲 Mix of all'], ['animals', '🐾 Animals'], ['space', '🚀 Space'], ['sports', '⚽ Sports'], ['world', '🌍 World'], ['science', '🔬 Science'], ['food', '🍎 Food & Nature']];
+  const cfg = { cat: 'mix' }; let timer = null;
+
+  function chips(id, items, key) {
+    const box = document.getElementById(id); box.innerHTML = '';
+    items.forEach(([v, l]) => { const b = document.createElement('button'); b.className = 'chip' + (cfg[key] === v ? ' on' : ''); b.textContent = l; b.onclick = () => { cfg[key] = v; chips(id, items, key); RL.sfx.tick(); }; box.appendChild(b); });
+  }
+  function setup() {
+    clearInterval(timer);
+    app.innerHTML = '<h1>❓ Quiz Time</h1><p class="lead">10 questions • answer fast for bonus points!</p><div class="label">Pick a topic</div><div class="chips" id="ct"></div><button class="big" id="go">▶ Start quiz</button>';
+    chips('ct', CATS, 'cat'); document.getElementById('go').onclick = play;
+  }
+  function play() {
+    let pool = cfg.cat === 'mix' ? Object.values(Q).flat() : Q[cfg.cat];
+    const qs = RL.shuffle(pool).slice(0, 10);
+    let i = 0, score = 0, streak = 0, right = 0, tleft = 0, locked = true, half = true; const TMAX = 15000;
+    app.innerHTML = '<div class="bar"><span id="qn"></span><span id="sc">⭐ 0</span><span id="st"></span><button class="hb" id="fifty">✂️ 50/50</button></div><div class="tb"><i id="tb"></i></div><div class="q" id="q"></div><div class="ans" id="ans"></div><div class="toast" id="ts"></div>';
+    const $ = id => document.getElementById(id);
+    $('fifty').onclick = () => {
+      if (!half || locked) return; half = false; $('fifty').disabled = true;
+      const wrong = [...$('ans').children].filter(b => b.dataset.c !== '1'); RL.shuffle(wrong).slice(0, 2).forEach(b => b.classList.add('gone')); RL.sfx.tick();
+    };
+    function next() {
+      if (i >= qs.length) return finish();
+      const [q, ...opts] = qs[i]; locked = false; tleft = TMAX;
+      $('qn').textContent = 'Question ' + (i + 1) + '/10'; $('q').textContent = q; $('ts').textContent = '';
+      const box = $('ans'); box.innerHTML = '';
+      RL.shuffle(opts.map((o, k) => [o, k === 0])).forEach(([o, c]) => { const b = document.createElement('button'); b.textContent = o; b.dataset.c = c ? '1' : '0'; b.onclick = () => answer(b); box.appendChild(b); });
+      clearInterval(timer); timer = setInterval(() => { tleft -= 50; $('tb').style.width = Math.max(0, tleft / TMAX * 100) + '%'; if (tleft <= 0) { clearInterval(timer); answer(null); } }, 50);
+    }
+    function answer(b) {
+      if (locked) return; locked = true; clearInterval(timer);
+      const ok = b && b.dataset.c === '1';
+      [...$('ans').children].forEach(x => { if (x.dataset.c === '1') x.classList.add('good'); });
+      if (ok) { streak++; right++; const pts = 100 + Math.ceil(tleft / TMAX * 50) + (streak >= 3 ? 25 : 0); score += pts; $('ts').textContent = '🎉 Correct! +' + pts; RL.sfx.ok(); }
+      else { streak = 0; if (b) b.classList.add('bad'); $('ts').textContent = b ? '😮 Not quite!' : '⏰ Time up!'; RL.sfx.bad(); }
+      $('sc').textContent = '⭐ ' + score; $('st').textContent = streak > 1 ? '🔥 x' + streak : '';
+      i++; setTimeout(next, 1300);
+    }
+    function finish() { RL.over({ id: 'quiz', title: right >= 8 ? 'Quiz Champion! 🏆' : 'Well done!', sub: right + ' / 10 correct', score, thr: [500, 800, 1100], retry: setup }); }
+    next();
+  }
+  setup();
+})();
+</script>
+</body></html>

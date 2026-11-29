@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Memory Match</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#9a2a78,#2a0f45 70%) fixed}
+  #board{display:grid;gap:10px;margin:0 auto}
+  .mc{perspective:900px;aspect-ratio:1;cursor:pointer;touch-action:manipulation}
+  .in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
+  .mc.open .in,.mc.done .in{transform:rotateY(180deg)}
+  .fr,.bk{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;display:flex;align-items:center;justify-content:center;border:4px solid #fff;box-shadow:0 6px 0 rgba(0,0,0,.3);overflow:hidden}
+  .fr{background:repeating-linear-gradient(45deg,#ff8ac0,#ff8ac0 10px,#ff6aa8 10px,#ff6aa8 20px);font-size:var(--f);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.3)}
+  .bk{background:#fff;transform:rotateY(180deg);font-size:var(--f)}
+  .bk img{width:100%;height:100%;object-fit:cover}
+  .mc.done .bk{background:#d8ffd8;border-color:#5ae07a;animation:ok .5s .35s}
+  @keyframes ok{0%,100%{transform:rotateY(180deg) scale(1)}50%{transform:rotateY(180deg) scale(1.1)}}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const cfg = { size: 'easy', theme: 'animals' };
+  const SIZES = { easy: [4, 3], medium: [4, 4], hard: [6, 4] };
+  const SETS = {
+    animals: ['🐶', '🐱', '🐰', '🐼', '🦊', '🐸', '🐵', '🦁', '🐯', '🐨', '🐮', '🐷', '🦄', '🐙'],
+    fruits: ['🍉', '🍎', '🍌', '🍊', '🍇', '🍓', '🍍', '🥝', '🍑', '🍐', '🍒', '🥭', '🍋', '🥥'],
+    space: ['🚀', '🌙', '⭐', '🪐', '👽', '☄️', '🛸', '🌍', '☀️', '🧑‍🚀', '🌟', '🔭', '🛰️', '🌌'],
+    vehicles: ['🚗', '🚕', '🚌', '🚒', '🚓', '🚑', '🚜', '🏎️', '🚁', '✈️', '🚂', '🚲', '🛵', '⛵'],
+    faces: ['FACE:roshan', 'FACE:aykiz', '🐶', '🐱', '🦁', '🐼', '🦄', '🐸', '🐵', '🐯', '🐨', '🐙', '🐰', '🦊']
+  };
+  let timer = null;
+  function chips(id, items, key) {
+    const box = document.getElementById(id); box.innerHTML = '';
+    items.forEach(([v, l]) => { const b = document.createElement('button'); b.className = 'chip' + (cfg[key] === v ? ' on' : ''); b.textContent = l; b.onclick = () => { cfg[key] = v; chips(id, items, key); RL.sfx.tick(); }; box.appendChild(b); });
+  }
+  function setup() {
+    clearInterval(timer);
+    app.innerHTML = '<h1>🃏 Memory Match</h1><p class="lead">Flip the cards and find all the pairs!</p>' +
+      '<div class="label">Board size</div><div class="chips" id="sz"></div>' +
+      '<div class="label">Cards</div><div class="chips" id="th"></div><button class="big" id="go">▶ Play</button>';
+    chips('sz', [['easy', '🌱 Easy 4×3'], ['medium', '🌿 Medium 4×4'], ['hard', '🌳 Hard 6×4']], 'size');
+    chips('th', [['animals', '🐶 Animals'], ['fruits', '🍎 Fruits'], ['space', '🚀 Space'], ['vehicles', '🚗 Vehicles'], ['faces', '😊 Roshan & Aykiz']], 'theme');
+    document.getElementById('go').onclick = () => RL.ready.then(play);
+  }
+  function play() {
+    const [cols, rows] = SIZES[cfg.size], pairs = cols * rows / 2;
+    const deck = RL.shuffle([...SETS[cfg.theme].slice(0, pairs), ...SETS[cfg.theme].slice(0, pairs)]);
+    app.innerHTML = '<div class="bar"><span>🔁 <b id="mv">0</b> moves</span><span>⏱ <b id="tm">0</b>s</span><span>✅ <b id="pr">0</b>/' + pairs + '</span></div><div id="board"></div>';
+    const bw = Math.min(innerWidth - 28, (innerHeight - 160) * cols / rows, 780), board = document.getElementById('board');
+    board.style.width = bw + 'px'; board.style.gridTemplateColumns = 'repeat(' + cols + ',1fr)';
+    const cw = (bw - 10 * (cols - 1)) / cols; board.style.setProperty('--f', Math.round(cw * 0.52) + 'px');
+    let first = null, lock = false, moves = 0, found = 0, secs = 0, started = false;
+    deck.forEach((v, i) => {
+      const c = document.createElement('div'); c.className = 'mc'; c.dataset.v = v;
+      const back = v.startsWith('FACE:') ? '<img src="' + RL.faceURL(v.slice(5)) + '" draggable="false">' : v;
+      c.innerHTML = '<div class="in"><div class="fr">?</div><div class="bk">' + back + '</div></div>';
+      c.onclick = () => flip(c); board.appendChild(c);
+    });
+    function flip(c) {
+      if (lock || c.classList.contains('open') || c.classList.contains('done')) return;
+      if (!started) { started = true; timer = setInterval(() => { secs++; document.getElementById('tm').textContent = secs; }, 1000); }
+      c.classList.add('open'); RL.sfx.tick();
+      if (!first) { first = c; return; }
+      moves++; document.getElementById('mv').textContent = moves; lock = true;
+      if (first.dataset.v === c.dataset.v) {
+        const a = first; first = null;
+        setTimeout(() => { a.classList.replace('open', 'done'); c.classList.replace('open', 'done'); found++; document.getElementById('pr').textContent = found; RL.sfx.ok(); lock = false; if (found === pairs) win(); }, 450);
+      } else {
+        const a = first; first = null;
+        setTimeout(() => { a.classList.remove('open'); c.classList.remove('open'); RL.sfx.bad(); lock = false; }, 900);
+      }
+    }
+    function win() {
+      clearInterval(timer);
+      const score = Math.max(50, pairs * 120 - (moves - pairs) * 12 - secs);
+      setTimeout(() => RL.over({ id: 'memory', title: 'You found them all! 🎉', sub: moves + ' moves • ' + secs + ' seconds', score, thr: [pairs * 60, pairs * 85, pairs * 105], retry: setup }), 500);
+    }
+  }
+  setup();
+})();
+</script>
+</body></html>

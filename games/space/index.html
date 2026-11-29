@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Space Defender</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand, clamp = RL.clamp;
+  let ch = 'roshan', state = 'menu';
+  let ship, bul, en, eb, pu, parts, frame, score, lives, gunT, shieldT, inv, boss, won, wonT, shake, hintT, floats;
+  bul = []; en = []; eb = []; pu = []; parts = []; floats = []; frame = 0; score = 0; lives = 3; inv = 0; shake = 0; hintT = 0; gunT = 0; shieldT = 0;
+  const tgt = { x: W / 2, y: H - 110 }; let touching = false; const keys = new Set();
+  const stars = []; for (let i = 0; i < 90; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, s: 0.5 + Math.random() * 2.5 });
+
+  function start() {
+    ship = { x: W / 2, y: H - 110 }; bul = []; en = []; eb = []; pu = []; parts = []; floats = [];
+    frame = 0; score = 0; lives = 3; gunT = 0; shieldT = 0; inv = 0; boss = null; won = false; wonT = 0; shake = 0; hintT = 300;
+    state = 'play';
+  }
+  function spawnAst(d) {
+    const r = R(16, 36), v = []; for (let i = 0; i < 10; i++) v.push(R(0.8, 1.15));
+    en.push({ k: 'ast', x: R(r, W - r), y: -r, r, hp: r > 30 ? 3 : r > 23 ? 2 : 1, vx: R(-1, 1), vy: R(1.4, 2.6) + d * 2.2, rot: 0, sp: R(-0.05, 0.05), fl: 0, v });
+  }
+  function spawnAlien(d) { en.push({ k: 'alien', x: 0, bx: R(130, W - 130), y: -30, r: 24, hp: 2, ph: R(0, 6), vy: 1 + d * 0.8, sh: R(40, 90), fl: 0 }); }
+  function spawnBoss() { boss = { k: 'boss', x: W / 2, y: -120, r: 72, hp: 70, max: 70, dir: 1, sh: 60, fl: 0 }; en.push(boss); }
+  function boom(x, y, c, n) { for (let i = 0; i < n; i++) { const a = R(0, 6.28), s = R(1, 6); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: R(20, 45), c, s: R(2, 5) }); } }
+  function say(t, x, y) { floats.push({ t, x, y, l: 50 }); }
+  function kill(e) {
+    e.dead = true;
+    boom(e.x, e.y, e.k === 'ast' ? '#b08a60' : '#ff7aff', e.k === 'boss' ? 70 : 18);
+    score += e.k === 'ast' ? 10 : e.k === 'alien' ? 25 : 500;
+    RL.sfx.pop(e.k === 'ast' ? 300 : 500);
+    if (Math.random() < (e.k === 'alien' ? 0.3 : 0.1)) pu.push({ x: e.x, y: e.y, t: ['gun', 'shield', 'life'][Math.floor(Math.random() * 3)] });
+    if (e.k === 'boss') { won = true; wonT = 150; boss = null; say('BOSS DEFEATED!', W / 2, 200); }
+  }
+  function hit() {
+    if (inv > 0 || shieldT > 0) return;
+    lives--; inv = 110; shake = 14; boom(ship.x, ship.y, '#ff5a5a', 24); RL.sfx.hit();
+    if (lives <= 0) end(false);
+  }
+  function end(win) {
+    state = 'over';
+    RL.over({ id: 'space', title: win ? 'Galaxy Saved! 🌟' : 'Game Over', sub: win ? 'You beat the alien boss!' : 'The aliens got you!', score, thr: [300, 800, 1500], retry: start });
+  }
+
+  function update() {
+    stars.forEach(s => { s.y += s.s * 0.6; if (s.y > H) { s.y = 0; s.x = Math.random() * W; } });
+    parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.l--; }); parts = parts.filter(p => p.l > 0);
+    floats.forEach(f => { f.y -= 0.8; f.l--; }); floats = floats.filter(f => f.l > 0);
+    if (state !== 'play') return;
+    frame++; if (hintT > 0) hintT--; if (shake > 0) shake--; if (inv > 0) inv--; if (gunT > 0) gunT--; if (shieldT > 0) shieldT--;
+    const d = Math.min(1, frame / 3600);
+    if (touching) { ship.x += (tgt.x - ship.x) * 0.28; ship.y += (tgt.y - ship.y) * 0.28; }
+    if (keys.has('ArrowLeft') || keys.has('a')) ship.x -= 7; if (keys.has('ArrowRight') || keys.has('d')) ship.x += 7;
+    if (keys.has('ArrowUp') || keys.has('w')) ship.y -= 7; if (keys.has('ArrowDown') || keys.has('s')) ship.y += 7;
+    ship.x = clamp(ship.x, 28, W - 28); ship.y = clamp(ship.y, 190, H - 36);
+    if (frame % (gunT > 0 ? 7 : 11) === 0) {
+      bul.push({ x: ship.x, y: ship.y - 28, vx: 0, vy: -12 });
+      if (gunT > 0) { bul.push({ x: ship.x - 12, y: ship.y - 20, vx: -1.6, vy: -11.5 }); bul.push({ x: ship.x + 12, y: ship.y - 20, vx: 1.6, vy: -11.5 }); }
+      RL.sfx.shoot();
+    }
+    if (!won) {
+      const aRate = Math.max(16, 46 - Math.floor(d * 28)) * (boss ? 2 : 1);
+      if (frame % aRate === 0) spawnAst(d);
+      if (frame > 900 && !boss && frame % Math.max(60, 150 - Math.floor(d * 80)) === 0) spawnAlien(d);
+      if (frame === 3600) { spawnBoss(); say('⚠ BOSS INCOMING!', W / 2, 220); }
+    }
+    en.forEach(e => {
+      if (e.fl > 0) e.fl--;
+      if (e.k === 'ast') { e.x += e.vx; e.y += e.vy; e.rot += e.sp; }
+      else if (e.k === 'alien') {
+        e.y += e.vy; e.x = e.bx + Math.sin(frame / 40 + e.ph) * 110; e.sh--;
+        if (e.sh <= 0) { e.sh = R(80, 130); eb.push({ x: e.x, y: e.y + 20, vx: (ship.x - e.x) * 0.004, vy: 4.2 }); }
+      } else {
+        if (e.y < 120) e.y += 1.5; e.x += e.dir * 2.2; if (e.x > W - 120) e.dir = -1; if (e.x < 120) e.dir = 1;
+        e.sh--;
+        if (e.sh <= 0) {
+          const hard = e.hp < e.max / 2; e.sh = hard ? 45 : 70; const n = hard ? 5 : 3;
+          for (let i = 0; i < n; i++) eb.push({ x: e.x, y: e.y + 50, vx: (i - (n - 1) / 2) * 1.6, vy: 4.5 });
+        }
+      }
+    });
+    bul.forEach(b => { b.x += b.vx; b.y += b.vy; });
+    bul = bul.filter(b => b.y > -20 && b.x > -20 && b.x < W + 20);
+    for (const b of bul) for (const e of en) {
+      if (e.dead || b.dead) continue;
+      const dx = b.x - e.x, dy = b.y - e.y;
+      if (dx * dx + dy * dy < (e.r + 5) * (e.r + 5)) { b.dead = true; e.hp--; e.fl = 4; boom(b.x, b.y, '#fff', 3); if (e.hp <= 0) kill(e); }
+    }
+    bul = bul.filter(b => !b.dead);
+    en.forEach(e => {
+      if (e.dead) return;
+      const dx = ship.x - e.x, dy = ship.y - e.y;
+      if (dx * dx + dy * dy < (e.r + 16) * (e.r + 16)) {
+        if (e.k === 'boss') hit();
+        else if (shieldT > 0) kill(e); else { e.dead = true; boom(e.x, e.y, '#b08a60', 10); hit(); }
+      }
+    });
+    en = en.filter(e => !e.dead && e.y < H + 60);
+    eb.forEach(b => { b.x += b.vx; b.y += b.vy; });
+    eb = eb.filter(b => { if (b.y > H + 20 || b.x < -20 || b.x > W + 20) return false; const dx = ship.x - b.x, dy = ship.y - b.y; if (dx * dx + dy * dy < 22 * 22) { hit(); return false; } return true; });
+    pu.forEach(p => p.y += 2);
+    pu = pu.filter(p => {
+      if (p.y > H + 30) return false;
+      const dx = ship.x - p.x, dy = ship.y - p.y;
+      if (dx * dx + dy * dy < 34 * 34) {
+        if (p.t === 'gun') { gunT = 600; say('Triple shot!', p.x, p.y); } else if (p.t === 'shield') { shieldT = 420; say('Shield!', p.x, p.y); } else { lives = Math.min(5, lives + 1); say('+1 life', p.x, p.y); }
+        RL.sfx.coin(); return false;
+      }
+      return true;
+    });
+    if (won) { wonT--; if (wonT <= 0) end(true); }
+  }
+
+  function drawShip() {
+    if (inv > 0 && Math.floor(inv / 5) % 2) return;
+    ctx.save(); ctx.translate(ship.x, ship.y);
+    const f = 10 + Math.random() * 10;
+    ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.moveTo(-9, 22); ctx.lineTo(9, 22); ctx.lineTo(0, 22 + f + 8); ctx.fill();
+    ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.moveTo(-4, 22); ctx.lineTo(4, 22); ctx.lineTo(0, 22 + f); ctx.fill();
+    ctx.fillStyle = RL.CH[ch].color;
+    ctx.beginPath(); ctx.moveTo(-14, -2); ctx.lineTo(-36, 26); ctx.lineTo(-12, 20); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(14, -2); ctx.lineTo(36, 26); ctx.lineTo(12, 20); ctx.closePath(); ctx.fill();
+    const g = ctx.createLinearGradient(-14, 0, 14, 0); g.addColorStop(0, '#fff'); g.addColorStop(1, '#a8b0d0');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 14, 32, 0, 0, 7); ctx.fill();
+    RL.face(ctx, ch, 0, -6, 12);
+    if (shieldT > 0) { ctx.strokeStyle = 'rgba(120,220,255,' + (0.5 + 0.3 * Math.sin(frame / 5)) + ')'; ctx.lineWidth = 4; ctx.fillStyle = 'rgba(120,220,255,.15)'; ctx.beginPath(); ctx.arc(0, 0, 42, 0, 7); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+  }
+  function emoji(s, x, y, size, alpha) { ctx.globalAlpha = alpha || 1; ctx.font = size + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.globalAlpha = 1; }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#080c33'); g.addColorStop(1, '#2a1a6e');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const pg = ctx.createRadialGradient(780, 110, 10, 790, 120, 90); pg.addColorStop(0, '#ff9a6a'); pg.addColorStop(1, '#8a2a7a');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(780, 120, 80, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; stars.forEach(s => { ctx.globalAlpha = 0.4 + s.s / 4; ctx.fillRect(s.x, s.y, s.s, s.s); }); ctx.globalAlpha = 1;
+    ctx.save();
+    if (shake > 0) ctx.translate(R(-5, 5), R(-5, 5));
+    if (state !== 'menu') {
+      en.forEach(e => {
+        if (e.k === 'ast') {
+          ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.rot);
+          ctx.fillStyle = e.fl > 0 ? '#fff' : '#8a7a6a'; ctx.beginPath();
+          e.v.forEach((m, i) => { const a = i / e.v.length * 6.283; const px = Math.cos(a) * e.r * m, py = Math.sin(a) * e.r * m; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+          ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.25)';
+          ctx.beginPath(); ctx.arc(-e.r * 0.3, -e.r * 0.2, e.r * 0.22, 0, 7); ctx.arc(e.r * 0.3, e.r * 0.25, e.r * 0.16, 0, 7); ctx.fill(); ctx.restore();
+        } else if (e.k === 'alien') emoji('👾', e.x, e.y, 54, e.fl > 0 ? 0.5 : 1);
+        else {
+          emoji('👹', e.x, e.y, 150, e.fl > 0 ? 0.6 : 1);
+          ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(W / 2 - 150, H - 24, 300, 14);
+          ctx.fillStyle = '#ff4d4d'; ctx.fillRect(W / 2 - 150, H - 24, 300 * Math.max(0, e.hp) / e.max, 14);
+        }
+      });
+      ctx.fillStyle = '#ffe066'; bul.forEach(b => { ctx.shadowColor = '#ffd84a'; ctx.shadowBlur = 8; ctx.fillRect(b.x - 2, b.y - 8, 4, 14); }); ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ff5ad0'; eb.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, 7); ctx.fill(); });
+      pu.forEach(p => { emoji(p.t === 'gun' ? '⭐' : p.t === 'shield' ? '🛡️' : '💚', p.x, p.y + Math.sin(frame / 8) * 3, 36); });
+      drawShip();
+    }
+    parts.forEach(p => { ctx.globalAlpha = Math.min(1, p.l / 20); ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.s, p.s); }); ctx.globalAlpha = 1;
+    floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 20); txt(f.t, f.x, f.y, 28, '#ffe680', 'center'); }); ctx.globalAlpha = 1;
+    ctx.restore();
+    if (state !== 'menu') {
+      for (let i = 0; i < lives; i++) RL.face(ctx, ch, 130 + i * 30, 30, 11);
+      txt('Score ' + score, W - 20, 30, 28, '#fff', 'right');
+      if (gunT > 0) txt('⭐ Triple shot', 130, 62, 18, '#ffe680');
+      if (shieldT > 0) txt('🛡️ Shield', 130, 84, 18, '#9fe6ff');
+      if (hintT > 0 && state === 'play') { ctx.globalAlpha = Math.min(1, hintT / 40); txt('Drag to fly — your ship fires by itself!', W / 2, 170, 26, '#fff', 'center'); ctx.globalAlpha = 1; }
+    }
+  }
+
+  cv.addEventListener('pointerdown', e => { touching = true; const p = pos(e); tgt.x = p.x; tgt.y = p.y - 70; try { cv.setPointerCapture(e.pointerId); } catch (x) {}; });
+  cv.addEventListener('pointermove', e => { const p = pos(e); if (touching) { tgt.x = p.x; tgt.y = p.y - 70; } });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { touching = false; }));
+  addEventListener('keydown', e => { keys.add(e.key); if (e.key.startsWith('Arrow')) e.preventDefault(); });
+  addEventListener('keyup', e => keys.delete(e.key));
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; start(); }, 'Choose your pilot');
+})();
+</script>
+</body></html>

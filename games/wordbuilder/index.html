@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Word Builder</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#2a8a5a,#06261f 75%) fixed}
+  .play{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+  #cur{min-height:58px;display:flex;align-items:center;justify-content:center;margin:2px auto 10px;padding:4px 26px;border-radius:30px;background:rgba(0,0,0,.3);font-size:clamp(30px,6vw,44px);font-weight:bold;letter-spacing:6px;width:fit-content;min-width:140px;transition:background .15s}
+  #cur.ok{background:#2fa84f}
+  #cur.dup{background:#c99a00}
+  #cur.bad{background:#c4224a;animation:shk .4s}
+  #bd{position:relative;display:grid;gap:6px;padding:6px;background:rgba(0,0,0,.3);border-radius:18px;touch-action:none;user-select:none}
+  #bd svg{position:absolute;left:0;top:0;pointer-events:none}
+  .t{display:flex;align-items:center;justify-content:center;background:#fff8e0;color:#3a2200;font-weight:bold;border-radius:14px;font-size:var(--f);box-shadow:0 4px 0 rgba(0,0,0,.25);transition:background .08s,transform .08s;touch-action:none}
+  .t.sel{background:#ffd84a;transform:scale(1.07)}
+  .t.hint{animation:hn .5s 4;background:#8affc0}
+  @keyframes hn{50%{transform:scale(1.2);background:#4cd9ff}}
+  .list{max-width:300px;display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+  .w{padding:6px 12px;border-radius:16px;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.5);font-weight:bold;font-size:17px;animation:pp .35s}
+  .w.fam{background:#ffd84a;color:#4a2a00}
+  .hb{padding:8px 14px;border-radius:20px;border:3px solid #fff;background:rgba(255,255,255,.15);color:#fff;font-weight:bold;font-size:16px;cursor:pointer}
+  #msg{text-align:center;font-weight:bold;font-size:20px;height:26px;color:#ffe680}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const cfg = { n: 4 };
+  const TIME = { 3: 60, 4: 90, 5: 120, 6: 150 };
+  const SEEDS = { 3: 2, 4: 3, 5: 4, 6: 5 };
+  const MINW = { 3: 5, 4: 10, 5: 15, 6: 20 };
+  const FAM = new Set(['ROSHAN', 'AYKIZ', 'FATIMA', 'ALI']);
+
+  const WORDS = (`
+ACE ADD AGE AIM AIR ALL AND ANT ANY APE ARC ARE ARM ART ASK ATE BAD BAG BAN BAR BAT BAY BED BEE BET BIG BIN BIT BOW BOX BOY BUG BUS BUT BUY CAB CAN CAP CAR CAT COW CRY CUB CUP CUT DAD DAY DEN DID DIG DIM DIP DOG DOT DRY DUG EAR EAT EEL EGG END EYE FAN FAR FAT FED FEW FIG FIN FIT FIX FLY FOG FOR FOX FUN GAP GAS GET GOT GUM GUN GUT GUY HAD HAM HAT HAY HEN HER HID HIM HIP HIS HIT HOP HOT HOW HUG HUT ICE ILL INK INN ITS JAM JAR JAW JET JOB JOG JOY KEY KID KIT LAB LAD LAP LAW LAY LEG LET LID LIE LIP LIT LOG LOT LOW MAD MAN MAP MAT MAY MEN MET MIX MOM MUD MUG NAP NET NEW NOD NOT NOW NUT OAK OAR ODD OFF OIL OLD ONE OUR OUT OWL OWN PAD PAN PAT PAW PAY PEA PEG PEN PET PIE PIG PIN PIT POD POT PUP PUT RAG RAM RAN RAT RAY RED RIB RID RIM RIP ROB ROD ROW RUB RUG RUN SAD SAG SAT SAW SAY SEA SEE SET SEW SHE SIP SIR SIT SIX SKI SKY SLY SON SOW SPY SUM SUN TAB TAG TAN TAP TAR TEA TEN THE TIE TIN TIP TOE TON TOO TOP TOY TRY TUB TUG TWO URN USE VAN VAT VET WAS WAX WAY WEB WED WET WHO WHY WIG WIN WON YAK YAM YES YET YOU ZIP ZOO ALI
+ACHE ACID AREA ARMY AUNT BABY BACK BAKE BALL BAND BANK BARK BARN BASE BATH BEAD BEAK BEAM BEAN BEAR BEAT BEEF BELL BELT BEND BEST BIKE BILL BIRD BITE BLOW BLUE BOAT BODY BOIL BOLD BONE BOOK BOOT BORN BOWL BULB BUMP BURN BUSY CAGE CAKE CALF CALL CALM CAME CAMP CARD CARE CART CASE CASH CAST CAVE CELL CHAT CHEF CHIN CHIP CITY CLAP CLAY CLIP CLUB COAL COAT CODE COIN COLD COME COOK COOL COPY CORD CORK CORN COST COZY CRAB CREW CROP CROW CUBE CURL CUTE DAIS DAME DARE DARK DART DASH DATA DATE DAWN DEAD DEAF DEAL DEAR DEEP DEER DESK DIAL DIET DINE DIRT DISH DIVE DOCK DOLL DOME DONE DOOR DOVE DOWN DRAG DRAW DREW DRIP DROP DRUM DUCK DUST DUTY EACH EARN EASE EAST EASY EDGE ELSE EVEN EVER FACE FACT FAIR FALL FAME FARM FAST FATE FEED FEEL FEET FELL FELT FERN FILE FILL FILM FIND FINE FIRE FIRM FISH FIST FIVE FLAG FLAT FLEW FLIP FLOW FOAM FOLD FOLK FOOD FOOT FORK FORM FORT FOUR FREE FROG FROM FRUIT FUEL FULL FUND GAME GATE GAVE GIFT GIRL GIVE GLAD GLOW GLUE GOAL GOAT GOES GOLD GOLF GONE GOOD GOWN GRAB GRIN GROW GULF HAIR HALF HALL HAND HANG HARD HARM HARP HATE HAVE HEAD HEAL HEAR HEAT HELD HELP HERB HERO HIDE HIGH HILL HINT HOLD HOLE HOME HOOD HOOK HOPE HORN HOSE HOST HOUR HUGE HUNT HURT HUSH IDEA INTO IRON ISLE ITEM JAZZ JOIN JOKE JUMP JUNE JURY JUST KEEN KEEP KICK KIND KING KISS KITE KNEE KNEW KNIT KNOB KNOT KNOW LACE LACK LAID LAKE LAMB LAMP LAND LANE LARK LAST LATE LAWN LAZY LEAD LEAF LEAK LEAN LEAP LEFT LEND LESS LIFE LIFT LIKE LIME LINE LINK LION LIST LIVE LOAD LOAF LOAN LOCK LOFT LONG LOOK LOOP LORD LOSE LOST LOUD LOVE LUCK LUNG MADE MAIL MAIN MAKE MALL MANY MARK MASK MASS MATE MATH MAZE MEAL MEAN MEAT MEET MELT MENU MERE MESS MILD MILE MILK MILL MIND MINE MINT MISS MIST MOAT MOCK MODE MOLE MOON MORE MOSS MOST MOTH MOVE MUCH MUST MYTH NAIL NAME NAVY NEAR NEAT NECK NEED NEST NEWS NEXT NICE NINE NODE NONE NOON NOSE NOTE OATH OBEY OKAY ONCE ONLY ONTO OPEN ORAL OVAL OVEN OVER PACE PACK PAGE PAID PAIL PAIN PAIR PALE PALM PARK PART PASS PAST PATH PEAK PEAR PEEL PEER PERK PICK PIER PILE PINE PINK PIPE PLAN PLAY PLOT PLUG PLUM PLUS POEM POET POLE POLL POND PONY POOL POOR PORT POSE POST POUR PRAY PULL PUMP PURE PUSH QUIT RACE RACK RAFT RAGE RAID RAIL RAIN RAKE RAMP RANG RANK RARE RATE READ REAL REAR REED REEF RELY RENT REST RICE RICH RIDE RING RIPE RISE RISK ROAD ROAR ROBE ROCK RODE ROLE ROLL ROOF ROOM ROOT ROPE ROSE RUDE RULE RUSH RUST SAFE SAGE SAID SAIL SAKE SALE SALT SAME SAND SANG SAVE SEAL SEAT SEED SEEK SEEM SEEN SELF SELL SEND SENT SHED SHIP SHOE SHOP SHOT SHOW SHUT SICK SIDE SIGH SIGN SILK SING SINK SIZE SKIN SKIP SLED SLID SLIM SLIP SLOW SNAP SNOW SOAK SOAP SOAR SOCK SOFA SOFT SOIL SOLD SOLO SOME SONG SOON SORE SORT SOUL SOUP SOUR SPIN SPOT STAR STAY STEM STEP STIR STOP SUCH SUIT SURE SWAM SWAN SWIM TAIL TAKE TALE TALK TALL TAME TANK TAPE TASK TAXI TEAM TEAR TELL TENT TERM TEST TEXT THAN THAT THEM THEN THEY THIN THIS TIDE TIDY TIED TILE TIME TINY TIRE TOAD TOLD TONE TOOK TOOL TOWN TRAY TREE TRIM TRIP TRUE TUBE TUNE TURN TWIN TYPE UNIT UPON USED VASE VAST VERY VIEW VINE VOTE WADE WAGE WAIT WAKE WALK WALL WANT WARM WASH WAVE WEAK WEAR WEEK WELL WENT WERE WEST WHAT WHEN WIDE WIFE WILD WILL WIND WINE WING WINK WIRE WISE WISH WITH WOKE WOLF WOOD WOOL WORD WORE WORK WORM YARD YARN YAWN YEAR YELL YOGA YOLK YOUR ZERO ZONE ZOOM
+ABOUT ABOVE ACTOR ADULT AFTER AGAIN AGREE AHEAD ALARM ALBUM ALIKE ALIVE ALLOW ALONE ALONG AMONG ANGEL ANGRY ANKLE APPLE APRON ARROW ASIDE AWAKE AWARD BADGE BAKER BASIC BEACH BEGAN BEGIN BEING BELOW BENCH BERRY BIRTH BLACK BLADE BLAME BLANK BLAST BLAZE BLEND BLIND BLOCK BLOOD BLOOM BOARD BOAST BONUS BOOST BRAIN BRAKE BRAVE BREAD BREAK BREEZE BRICK BRIDE BRIEF BRING BROAD BROOK BROOM BROWN BRUSH BUILD BUNCH BUNNY CABIN CABLE CANDY CARRY CATCH CAUSE CHAIN CHAIR CHALK CHARM CHART CHASE CHEAP CHECK CHEEK CHEER CHEESE CHEST CHICK CHIEF CHILD CHILL CHINA CHOIR CHOSE CIRCLE CLAIM CLASS CLEAN CLEAR CLERK CLICK CLIFF CLIMB CLOCK CLOSE CLOTH CLOUD CLOWN COACH COAST COMET CORAL COUCH COUGH COUNT COURT COVER CRAFT CRANE CRASH CRAZY CREAM CREEK CROSS CROWD CROWN CRUMB CURVE CYCLE DAILY DAISY DANCE DEPTH DIARY DIRTY DITCH DIZZY DOUBT DOZEN DRAFT DRAGON DRAIN DRAMA DRAWN DREAM DRESS DRIED DRIFT DRILL DRINK DRIVE EAGER EARLY EARTH EIGHT ELBOW EMPTY ENEMY ENJOY ENTER EQUAL ERASE EVENT EVERY EXACT EXTRA FABLE FAIRY FAITH FALSE FANCY FEAST FENCE FERRY FEVER FIELD FIFTH FIFTY FIGHT FINAL FIRST FLAME FLASH FLEET FLOAT FLOCK FLOOD FLOOR FLOUR FLUTE FOCUS FORCE FORTH FOUND FRAME FRESH FRONT FROST FROZE FRUIT FUNNY GAMES GHOST GIANT GIVEN GLASS GLOBE GLORY GLOVE GRACE GRADE GRAIN GRAND GRANT GRAPE GRASP GRASS GREAT GREEN GREET GRILL GROUP GROWN GUARD GUESS GUEST GUIDE HABIT HAPPY HARSH HEART HEAVY HEDGE HELLO HINGE HOBBY HONEY HORSE HOTEL HOUSE HUMAN HUMOR HURRY IMAGE INDEX INNER JELLY JEWEL JOINT JUDGE JUICE KAYAK KNIFE KNOCK LABEL LARGE LASER LATER LAUGH LAYER LEARN LEASE LEAST LEAVE LEMON LEVEL LIGHT LIMIT LINEN LLAMA LOCAL LOOSE LUCKY LUNCH MAGIC MAJOR MAKER MANGO MARCH MARRY MATCH MAYBE MAYOR MEANT MEDAL MELON MERCY MERRY METAL METER MIDST MIGHT MINOR MIRROR MIXED MODEL MONEY MONTH MORAL MOTOR MOUNT MOUSE MOUTH MOVIE MUDDY MUSIC NAKED NERVE NEVER NIGHT NOBLE NOISE NORTH NOTED NOVEL NURSE OASIS OCCUR OCEAN OFFER OFTEN OLIVE ONION OPERA ORBIT ORDER OTHER OTTER OUGHT OUTER OWNER PAINT PANDA PANEL PAPER PARTY PASTA PATCH PAUSE PEACE PEACH PEARL PEDAL PENNY PHASE PHONE PHOTO PIANO PIECE PILOT PINCH PIZZA PLACE PLAIN PLANE PLANT PLATE PLAZA POINT POLAR POUND POWER PRESS PRICE PRIDE PRINT PRIZE PROUD PUPIL PUPPY QUEEN QUICK QUIET QUILT RADIO RAISE RANCH RANGE RAPID RATIO REACH READY REALM REFER RELAX REPLY RIDER RIDGE RIGHT RIVER ROAST ROBIN ROBOT ROCKY ROUND ROUTE ROYAL RURAL SADLY SALAD SAUCE SCALE SCARE SCENE SCOUT SCRAP SENSE SERVE SEVEN SHADE SHAKE SHALL SHAPE SHARE SHARK SHARP SHEEP SHEET SHELF SHELL SHINE SHIRT SHOCK SHORE SHORT SHOUT SHOWN SIGHT SILLY SINCE SKILL SKIRT SLEEP SLICE SLIDE SMALL SMART SMELL SMILE SMOKE SNACK SNAIL SNAKE SOLID SOLVE SORRY SOUND SOUTH SPACE SPARE SPARK SPEAK SPEED SPELL SPEND SPICE SPOIL SPOON SPORT SPRAY SQUAD STACK STAFF STAGE STAIR STAMP STAND START STATE STEAM STEEL STEEP STICK STILL STOCK STONE STOOD STORE STORM STORY STOVE STRAW STRIP STUDY STUFF STYLE SUGAR SUNNY SUPER SWEET SWEPT SWIFT SWING SWORD TABLE TASTE TEACH TEETH THANK THEIR THEME THERE THESE THICK THING THINK THIRD THOSE THREE THREW THROW THUMB TIGER TIGHT TIRED TITLE TOAST TODAY TOOTH TOPIC TORCH TOTAL TOUCH TOUGH TOWEL TOWER TOWNS TRACE TRACK TRADE TRAIL TRAIN TREAT TREND TRIAL TRIBE TRICK TRIED TRUCK TRULY TRUNK TRUST TRUTH TULIP TWICE TWIST UNCLE UNDER UNION UNITE UNTIL UPPER UPSET URBAN USUAL VALUE VIDEO VISIT VITAL VOICE WAGON WAIST WASTE WATCH WATER WEARY WEAVE WHEAT WHEEL WHERE WHICH WHILE WHITE WHOLE WHOSE WIDTH WOMAN WORLD WORRY WORTH WOULD WRITE WRONG YOUNG YOUTH ZEBRA AYKIZ
+ACTION ADVICE AGENDA ANIMAL ANSWER ARTIST AUTUMN BAKERY BALLET BANANA BASKET BEAUTY BEFORE BEHIND BETTER BIKING BOTTLE BOTTOM BRANCH BREATH BRIDGE BRIGHT BROKEN BUBBLE BUCKET BUTTER BUTTON CAMERA CANDLE CANNOT CARPET CARROT CASTLE CAVITY CEREAL CHANCE CHANGE CHEESE CHERRY CHOICE CHOOSE CIRCLE CIRCUS CLEVER CLOSET COFFEE COLOUR COMEDY COOKIE COPPER CORNER COTTON COUSIN COWBOY CRAYON CREDIT CRUNCH DAMAGE DANGER DEFEND DESERT DESIGN DETAIL DINNER DIVIDE DOCTOR DOLLAR DONKEY DOUBLE DRAGON DRAWER DRIVER EASILY EFFORT ELEVEN ENERGY ENGINE ESCAPE EXCEPT EXPERT FABRIC FAMILY FAMOUS FARMER FASTER FATHER FIGURE FINGER FINISH FLIGHT FLOWER FOLLOW FOREST FORGET FOURTH FRIEND FROZEN GARAGE GARDEN GENTLE GIRAFFE GLANCE GOLDEN GROUND GROWTH GUITAR HAMMER HANDLE HARBOR HEALTH HELMET HIDDEN HOLIDAY HONEST HUNGRY ISLAND JACKET JIGSAW JUNGLE KETTLE KITTEN LADDER LAUNCH LAWYER LEADER LEGEND LESSON LETTER LIKELY LISTEN LITTLE LIVING LOVELY MAGNET MARKET MASTER MEADOW MEMORY MIDDLE MINUTE MIRROR MOBILE MODERN MOMENT MONKEY MOTHER MOTION MUSEUM NAPKIN NATURE NEARLY NEEDLE NEPHEW NOODLE NOTICE NUMBER OBJECT OBTAIN OFFICE ORANGE OUTSIDE OXYGEN PACKET PALACE PARADE PARENT PARROT PEANUT PENCIL PEOPLE PEPPER PERSON PICNIC PILLOW PIRATE PLANET PLASTIC PLENTY POCKET POLICE POTATO POWDER PRETTY PRINCE PUZZLE RABBIT RACKET RAISIN RATHER REASON RECENT RECORD REMEMBER REPAIR REPORT RESCUE RETURN RHYTHM RIBBON ROCKET ROLLER SAILOR SALMON SAMPLE SCHOOL SCREEN SCRIPT SEASON SECOND SECRET SELECT SENIOR SHADOW SHOWER SIGNAL SILENT SILVER SIMPLE SISTER SKETCH SLIDER SMOOTH SNEEZE SOCCER SOCIAL SPIDER SPIRIT SPLASH SPRING SQUARE STABLE STREAM STREET STRONG STUDIO SUDDEN SUMMER SUNSET SUPPER SURELY SWITCH SYMBOL TABLET TALENT TEACHER TEMPLE TENNIS THIRTY THREAD THRONE TICKET TIMBER TOMATO TONGUE TRAVEL TRIPLE TRUMPET TUNNEL TURTLE TWELVE UNIQUE UNLESS VALLEY VELVET VOLUME WALLET WANDER WARMTH WEALTH WEEKLY WEIGHT WINDOW WINTER WISDOM WONDER WOODEN WRITER YELLOW ROSHAN FATIMA
+BALLOON BANDAGE BATTERY BEDROOM BICYCLE BISCUIT BLANKET BLOSSOM BREAKFAST BROTHER CABBAGE CAPTAIN CAROUSEL CHICKEN CHIMNEY CHOCOLATE COMPASS CONCERT CRYSTAL CURTAIN DAUGHTER DINOSAUR DOLPHIN ELEPHANT EVENING EXAMPLE FEATHER FESTIVAL FIREWORK FOOTBALL FREEDOM FURNITURE GALAXY GRANDMA GROCERY HAPPILY HOLIDAY HOSPITAL HUNDRED KITCHEN KNOWLEDGE LANTERN LIBRARY MACHINE MORNING MOUNTAIN MYSTERY NEIGHBOR PAINTER PASSAGE PENGUIN PICTURE PLAYER POPCORN PRESENT PROBLEM PROMISE PUMPKIN QUARTER RAINBOW REALITY SANDWICH SCIENCE SHELTER SHOULDER SNOWMAN SPECIAL STATION STORAGE STUDENT SUNSHINE SURPRISE TEACHER TOGETHER TRIANGLE TROPHY UMBRELLA VACATION VILLAGE WEEKEND WELCOME WHISTLE WRESTLE
+`).split(/\s+/).filter(Boolean);
+
+  const DICT = new Set();
+  WORDS.forEach(w => { if (/^[A-Z]{3,9}$/.test(w)) DICT.add(w); });
+  [...DICT].forEach(w => { if (w.length >= 3 && !/[SXZYH]$/.test(w) && w.length < 9) DICT.add(w + 'S'); });
+  const PRE = new Set(); DICT.forEach(w => { for (let i = 1; i <= w.length; i++) PRE.add(w.slice(0, i)); });
+  const LIST = WORDS.filter(w => /^[A-Z]{3,7}$/.test(w));
+  const BAG = ('E'.repeat(12) + 'A'.repeat(9) + 'I'.repeat(8) + 'O'.repeat(8) + 'N'.repeat(6) + 'R'.repeat(6) + 'T'.repeat(6) + 'L'.repeat(4) + 'S'.repeat(5) + 'U'.repeat(4) + 'D'.repeat(4) + 'G'.repeat(3) + 'BCMPFHVWY'.split('').map(c => c + c).join('') + 'KJXZ').split('');
+  const ri = n => Math.floor(Math.random() * n);
+  const pts = l => l <= 3 ? 10 : l === 4 ? 20 : l === 5 ? 40 : l === 6 ? 70 : 110;
+  const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+
+  function solve(g, N) {
+    const res = new Map(), vis = new Array(N * N).fill(0), path = [];
+    function dfs(r, c, s) {
+      s += g[r * N + c]; if (!PRE.has(s)) return;
+      vis[r * N + c] = 1; path.push(r * N + c);
+      if (s.length >= 3 && DICT.has(s) && !res.has(s)) res.set(s, path.slice());
+      for (const [dr, dc] of DIRS) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < N && cc >= 0 && cc < N && !vis[rr * N + cc]) dfs(rr, cc, s); }
+      path.pop(); vis[r * N + c] = 0;
+    }
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) dfs(r, c, '');
+    return res;
+  }
+  function place(g, N, w) {
+    for (let t = 0; t < 60; t++) {
+      const cells = []; const used = new Set();
+      const dfs = (i, r, c) => {
+        const k = r * N + c; if (used.has(k) || (g[k] && g[k] !== w[i])) return false;
+        used.add(k); cells.push(k);
+        if (i === w.length - 1) return true;
+        for (const [dr, dc] of RL.shuffle(DIRS)) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < N && cc >= 0 && cc < N && dfs(i + 1, rr, cc)) return true; }
+        used.delete(k); cells.pop(); return false;
+      };
+      if (dfs(0, ri(N), ri(N))) { cells.forEach((k, i) => { g[k] = w[i]; }); return true; }
+    }
+    return false;
+  }
+  function makeBoard(N) {
+    let best = null;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const g = new Array(N * N).fill('');
+      const pool = LIST.filter(w => w.length <= Math.min(N + 2, 7)); let seeds = 0, guard = 0;
+      if (N >= 4 && Math.random() < 0.4) { const nm = RL.shuffle([...FAM].filter(w => w.length <= N + 2))[0]; if (nm && place(g, N, nm)) seeds++; }
+      while (seeds < SEEDS[N] && guard++ < 30) { if (place(g, N, pool[ri(pool.length)])) seeds++; }
+      for (let i = 0; i < g.length; i++) if (!g[i]) g[i] = BAG[ri(BAG.length)];
+      const vow = g.filter(c => 'AEIOU'.includes(c)).length / g.length;
+      if (vow < 0.28 || vow > 0.55) continue;
+      const words = solve(g, N);
+      if (!best || words.size > best.words.size) best = { g, words };
+      if (words.size >= MINW[N]) break;
+    }
+    return best || { g: Array.from({ length: N * N }, () => BAG[ri(BAG.length)]), words: new Map() };
+  }
+
+  function setup() {
+    app.innerHTML = '<h1>🔠 Word Builder</h1><p class="lead">Drag across touching letters to build words!<br>Words need 3+ letters. Letters can\'t be used twice in one word.</p>' +
+      '<div class="label">Grid size</div><div class="chips" id="sz"></div><button class="big" id="go">▶ Start</button>';
+    const box = document.getElementById('sz');
+    [[3, '3×3 (1 min)'], [4, '4×4 (1½ min)'], [5, '5×5 (2 min)'], [6, '6×6 (2½ min)']].forEach(([v, l]) => {
+      const b = document.createElement('button'); b.className = 'chip' + (cfg.n === v ? ' on' : ''); b.textContent = l;
+      b.onclick = () => { cfg.n = v; [...box.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); RL.sfx.tick(); }; box.appendChild(b);
+    });
+    document.getElementById('go').onclick = play;
+  }
+
+  let timer = null;
+  function play() {
+    const N = cfg.n, { g, words } = makeBoard(N), total = words.size;
+    app.innerHTML = '<div class="bar"><span>⏱ <b id="tm"></b></span><span>⭐ <b id="sc">0</b></span><span>📝 <b id="fd">0</b>/' + total + '</span><button class="hb" id="hint">💡 Hint (-15)</button></div>' +
+      '<div id="cur">&nbsp;</div><div id="msg"></div><div class="play"><div id="bd"></div><div class="list" id="ls"></div></div>';
+    const wide = innerWidth > 800, cs = Math.max(40, Math.min(86, Math.floor(Math.min((innerWidth - 50) * (wide ? 0.55 : 1), innerHeight - 270) / N) - 6)), gap = 6, pad = 6, step = cs + gap;
+    const bd = document.getElementById('bd'); bd.style.gridTemplateColumns = 'repeat(' + N + ',' + cs + 'px)'; bd.style.setProperty('--f', Math.round(cs * 0.55) + 'px');
+    const W = N * step - gap + pad * 2;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', W);
+    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline'); poly.setAttribute('fill', 'none'); poly.setAttribute('stroke', 'rgba(255,140,0,.55)'); poly.setAttribute('stroke-width', cs * 0.28); poly.setAttribute('stroke-linecap', 'round'); poly.setAttribute('stroke-linejoin', 'round'); svg.appendChild(poly);
+    const tiles = g.map(ch => { const d = document.createElement('div'); d.className = 't'; d.style.width = d.style.height = cs + 'px'; d.textContent = ch; bd.appendChild(d); return d; });
+    bd.appendChild(svg);
+    const $ = id => document.getElementById(id);
+    let left = TIME[N], score = 0, hints = 0, path = [], down = false; const found = new Map();
+    const center = k => [pad + (k % N) * step + cs / 2, pad + Math.floor(k / N) * step + cs / 2];
+    const word = () => path.map(k => g[k]).join('');
+    timer = setInterval(() => { left--; show(); if (left <= 0) end(); }, 1000);
+    function show() { $('tm').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); $('sc').textContent = score; $('fd').textContent = found.size; }
+    show();
+    function render() {
+      tiles.forEach((t, i) => t.classList.toggle('sel', path.includes(i)));
+      poly.setAttribute('points', path.map(k => center(k).join(',')).join(' '));
+      const w = word(), cur = $('cur'); cur.textContent = w || ' ';
+      cur.className = w.length >= 3 ? (found.has(w) ? 'dup' : DICT.has(w) ? 'ok' : '') : '';
+    }
+    function cellAt(e) {
+      const b = bd.getBoundingClientRect(), x = e.clientX - b.left - pad, y = e.clientY - b.top - pad;
+      const col = Math.floor(x / step), row = Math.floor(y / step); if (col < 0 || row < 0 || col >= N || row >= N) return -1;
+      const cx = col * step + cs / 2, cy = row * step + cs / 2;
+      return Math.abs(x - cx) <= cs * 0.45 && Math.abs(y - cy) <= cs * 0.45 ? row * N + col : -1;
+    }
+    const adj = (a, b) => Math.abs((a % N) - (b % N)) <= 1 && Math.abs(Math.floor(a / N) - Math.floor(b / N)) <= 1;
+    bd.addEventListener('pointerdown', e => { const k = cellAt(e); if (k < 0) return; down = true; path = [k]; RL.sfx.tick(); try { bd.setPointerCapture(e.pointerId); } catch (x) {} render(); });
+    bd.addEventListener('pointermove', e => {
+      if (!down) return; const k = cellAt(e); if (k < 0) return; const last = path[path.length - 1]; if (k === last) return;
+      if (path.length > 1 && k === path[path.length - 2]) path.pop();
+      else if (!path.includes(k) && adj(last, k)) { path.push(k); RL.sfx.pop(300 + path.length * 60); }
+      render();
+    });
+    const up = () => {
+      if (!down) return; down = false; const w = word(), cur = $('cur');
+      if (w.length >= 3) {
+        if (found.has(w)) { cur.className = 'dup'; say('Already found!'); RL.sfx.tick(); }
+        else if (DICT.has(w)) {
+          const fam = FAM.has(w), p = pts(w.length) * (fam ? 2 : 1); score += p; found.set(w, p);
+          const chip = document.createElement('div'); chip.className = 'w' + (fam ? ' fam' : ''); chip.textContent = w + ' +' + p; $('ls').prepend(chip);
+          say(fam ? '🌟 Family word! +' + p : (w.length >= 5 ? '🔥 ' : '') + '+' + p); RL.sfx.ok(); show();
+          if (found.size === total) { setTimeout(end, 700); }
+        } else { cur.className = 'bad'; say('Not a word'); RL.sfx.bad(); }
+      }
+      setTimeout(() => { if (!down) { path = []; render(); } }, 250);
+    };
+    bd.addEventListener('pointerup', up); bd.addEventListener('pointercancel', up);
+    let mt = null; function say(t) { $('msg').textContent = t; clearTimeout(mt); mt = setTimeout(() => { $('msg').textContent = ''; }, 1200); }
+    $('hint').onclick = () => {
+      const rest = [...words.keys()].filter(w => !found.has(w)); if (!rest.length) return;
+      const w = rest[ri(rest.length)]; hints++; score = Math.max(0, score - 15); show(); RL.sfx.tick();
+      words.get(w).forEach((k, i) => setTimeout(() => { tiles[k].classList.add('hint'); setTimeout(() => tiles[k].classList.remove('hint'), 2000); }, i * 150));
+      say('💡 Look for a ' + w.length + '-letter word starting with ' + w[0]);
+    };
+    let ended = false;
+    function end() {
+      if (ended) return; ended = true; clearInterval(timer); down = false;
+      const missed = [...words.keys()].filter(w => !found.has(w)).sort((a, b) => b.length - a.length).slice(0, 6);
+      RL.over({ id: 'wordbuilder', title: found.size === total ? 'You found every word! 🏆' : "Time's up!", sub: found.size + ' of ' + total + ' words' + (missed.length ? ' • You missed: ' + missed.join(', ') : ''), score, thr: [N * N * 8, N * N * 16, N * N * 26], retry: setup });
+    }
+  }
+  setup();
+})();
+</script>
+</body></html>

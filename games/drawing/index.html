@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Drawing Pad</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#fff;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Trebuchet MS",sans-serif}
+  #cv{position:fixed;left:0;top:0;touch-action:none;background:#fff;cursor:crosshair}
+  #tb{position:fixed;left:0;right:0;bottom:0;background:rgba(30,25,80,.96);padding:8px max(10px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;z-index:40;border-top:3px solid #fff}
+  .r{display:flex;gap:6px;overflow-x:auto;align-items:center;scrollbar-width:none}
+  .r::-webkit-scrollbar{display:none}
+  .col{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:3px solid #fff;touch-action:manipulation}
+  .col.on{transform:scale(1.2);box-shadow:0 0 0 3px #ffd84a}
+  .tl{flex:0 0 auto;min-width:48px;height:42px;border-radius:14px;border:3px solid rgba(255,255,255,.6);background:rgba(255,255,255,.12);color:#fff;font-size:22px;touch-action:manipulation;padding:0 8px;font-family:inherit}
+  .tl.on{background:#ffd84a;border-color:#fff;color:#000}
+  .sep{flex:0 0 auto;width:2px;height:30px;background:rgba(255,255,255,.3);margin:0 4px}
+  .dot{flex:0 0 auto;border-radius:50%;background:#fff;display:inline-block}
+  #st{display:none}
+  #st.on{display:flex}
+</style></head>
+<body>
+<canvas id="cv"></canvas>
+<div id="tb">
+  <div class="r" id="st"></div>
+  <div class="r" id="r1"></div>
+</div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), tb = document.getElementById('tb');
+  const COLORS = ['#000000', '#7a7a7a', '#ffffff', '#e63946', '#ff9a3c', '#ffd84a', '#5ae07a', '#2f9a3a', '#4cc9ff', '#2f7de1', '#b46cff', '#ff7ab8', '#8a5a2b'];
+  const STICK = ['🌟', '❤️', '🐶', '🐱', '🦄', '🚀', '⚽', '🌈', '🍉', '🎈', '🦋', '😀', '🌸', '🐸', '☀️', '🏏'];
+  const S = { color: '#e63946', size: 10, tool: 'brush', mirror: false, sticker: '🌟', hue: 0 };
+  let dpr = Math.min(2, devicePixelRatio || 1), undo = [], drawing = false, last = null;
+
+  function resize() {
+    const tmp = document.createElement('canvas'); tmp.width = cv.width; tmp.height = cv.height; if (cv.width) tmp.getContext('2d').drawImage(cv, 0, 0);
+    const w = innerWidth, h = innerHeight - tb.offsetHeight;
+    cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); if (tmp.width) ctx.drawImage(tmp, 0, 0);
+  }
+  function snapshot() { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); undo.push(c); if (undo.length > 8) undo.shift(); }
+  function xy(e) { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) * cv.width / b.width, y: (e.clientY - b.top) * cv.height / b.height }; }
+  function stroke(a, b) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = S.size * dpr;
+    if (S.tool === 'eraser') ctx.strokeStyle = '#fff';
+    else if (S.tool === 'rainbow') { S.hue = (S.hue + 5) % 360; ctx.strokeStyle = 'hsl(' + S.hue + ',90%,55%)'; }
+    else ctx.strokeStyle = S.color;
+    const seg = (p, q) => { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); };
+    seg(a, b); if (S.mirror) seg({ x: cv.width - a.x, y: a.y }, { x: cv.width - b.x, y: b.y });
+  }
+  function stamp(p) {
+    ctx.font = (S.size * 5 + 30) * dpr + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(S.sticker, p.x, p.y); if (S.mirror) ctx.fillText(S.sticker, cv.width - p.x, p.y); RL.sfx.pop(500);
+  }
+  cv.addEventListener('pointerdown', e => {
+    snapshot(); const p = xy(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {};
+    if (S.tool === 'sticker') { stamp(p); return; }
+    drawing = true; last = p; stroke(p, { x: p.x + 0.01, y: p.y });
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drawing) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    (evs.length ? evs : [e]).forEach(ev => { const p = xy(ev); stroke(last, p); last = p; });
+  });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { drawing = false; }));
+
+  const r1 = document.getElementById('r1'), st = document.getElementById('st');
+  function build() {
+    r1.innerHTML = '';
+    COLORS.forEach(c => { const b = document.createElement('button'); b.className = 'col' + (S.color === c && S.tool !== 'eraser' && S.tool !== 'rainbow' ? ' on' : ''); b.style.background = c; b.onclick = () => { S.color = c; if (S.tool === 'eraser' || S.tool === 'rainbow') S.tool = 'brush'; build(); }; r1.appendChild(b); });
+    const sep = () => { const s = document.createElement('div'); s.className = 'sep'; r1.appendChild(s); };
+    sep();
+    [[4, 8], [10, 16], [22, 26]].forEach(([sz, px]) => { const b = document.createElement('button'); b.className = 'tl' + (S.size === sz ? ' on' : ''); b.innerHTML = '<span class="dot" style="width:' + px + 'px;height:' + px + 'px;background:' + (S.size === sz ? '#000' : '#fff') + '"></span>'; b.onclick = () => { S.size = sz; build(); }; r1.appendChild(b); });
+    sep();
+    [['brush', '✏️'], ['rainbow', '🌈'], ['eraser', '🧽'], ['sticker', '⭐']].forEach(([t, l]) => { const b = document.createElement('button'); b.className = 'tl' + (S.tool === t ? ' on' : ''); b.textContent = l; b.onclick = () => { S.tool = t; build(); }; r1.appendChild(b); });
+    const m = document.createElement('button'); m.className = 'tl' + (S.mirror ? ' on' : ''); m.textContent = '🪞'; m.title = 'Mirror'; m.onclick = () => { S.mirror = !S.mirror; build(); }; r1.appendChild(m);
+    sep();
+    [['↩️', () => { const c = undo.pop(); if (c) { ctx.drawImage(c, 0, 0); } }], ['🗑️', () => { if (confirm('Clear the picture?')) { snapshot(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); } }], ['💾', save]].forEach(([l, f]) => { const b = document.createElement('button'); b.className = 'tl'; b.textContent = l; b.onclick = f; r1.appendChild(b); });
+    st.className = 'r' + (S.tool === 'sticker' ? ' on' : ''); st.innerHTML = '';
+    STICK.forEach(s => { const b = document.createElement('button'); b.className = 'tl' + (S.sticker === s ? ' on' : ''); b.textContent = s; b.onclick = () => { S.sticker = s; build(); }; st.appendChild(b); });
+    setTimeout(resizeKeep, 0);
+  }
+  function save() {
+    cv.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'roshan-art.png'; document.body.appendChild(a); a.click(); a.remove(); RL.sfx.ok(); });
+  }
+  let lastH = 0;
+  function resizeKeep() { if (tb.offsetHeight !== lastH) { lastH = tb.offsetHeight; resize(); } }
+  addEventListener('resize', resize);
+  build(); resize();
+  RL.finish('drawing', 0, []);
+})();
+</script>
+</body></html>

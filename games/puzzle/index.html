@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Photo Puzzle</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#1a8a8a,#0a2a45 75%) fixed}
+  .pics{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .pic{width:130px;text-align:center;font-weight:bold;cursor:pointer;border:4px solid rgba(255,255,255,.5);border-radius:18px;padding:6px;background:rgba(255,255,255,.1);touch-action:manipulation}
+  .pic.on{border-color:#ffd84a;background:rgba(255,216,74,.25)}
+  .pic img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
+  #board{position:relative;margin:0 auto;border-radius:14px;overflow:hidden;border:5px solid #fff;box-shadow:0 10px 30px rgba(0,0,0,.5);background:#0a1a2a;touch-action:manipulation}
+  .t{position:absolute;background-repeat:no-repeat;box-shadow:inset 0 0 0 2px rgba(0,0,0,.4),inset 0 0 12px rgba(255,255,255,.15);transition:left .16s,top .16s;cursor:pointer}
+  .t b{position:absolute;left:5px;top:3px;font-size:var(--nf);color:#fff;text-shadow:0 0 4px #000,0 0 4px #000}
+  .nonum .t b{display:none}
+  #pv{position:absolute;inset:0;background-size:cover;opacity:0;transition:opacity .25s;pointer-events:none}
+  #pv.on{opacity:1}
+  .hb{padding:8px 14px;border-radius:20px;border:3px solid #fff;background:rgba(255,255,255,.15);color:#fff;font-weight:bold;font-size:16px;cursor:pointer}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const cfg = { n: 3, pic: 'scene' };
+  const urls = {}; let timer = null;
+
+  function sky(x, h) { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5dbcff'); g.addColorStop(1, '#dff4ff'); x.fillStyle = g; x.fillRect(0, 0, 600, 600); }
+  function scene() {
+    const c = document.createElement('canvas'); c.width = c.height = 600; const x = c.getContext('2d');
+    sky(x, 600);
+    x.fillStyle = '#ffe45c'; x.beginPath(); x.arc(500, 100, 55, 0, 7); x.fill();
+    ['#ff5a7a', '#ff9a3c', '#ffd84a', '#5ae07a', '#4cc9ff', '#4a6cff', '#b46cff'].forEach((col, i) => { x.strokeStyle = col; x.lineWidth = 16; x.beginPath(); x.arc(300, 470, 270 - i * 16, Math.PI, 0); x.stroke(); });
+    x.fillStyle = '#9cc4e4'; x.beginPath(); x.moveTo(-20, 420); x.lineTo(130, 250); x.lineTo(280, 420); x.fill(); x.beginPath(); x.moveTo(300, 420); x.lineTo(450, 230); x.lineTo(620, 420); x.fill();
+    x.fillStyle = '#fff'; x.beginPath(); x.moveTo(130, 250); x.lineTo(100, 290); x.lineTo(130, 280); x.lineTo(160, 290); x.fill();
+    x.fillStyle = '#7fd47a'; x.beginPath(); x.ellipse(150, 560, 320, 150, 0, 0, 7); x.fill(); x.fillStyle = '#5cc24a'; x.beginPath(); x.ellipse(470, 580, 300, 140, 0, 0, 7); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.95)'; [[90, 110], [330, 70], [430, 170]].forEach(([cx, cy]) => { x.beginPath(); x.arc(cx, cy, 28, 0, 7); x.arc(cx + 30, cy - 10, 34, 0, 7); x.arc(cx + 62, cy, 26, 0, 7); x.fill(); });
+    ['#ff5a7a', '#ffd84a', '#b46cff'].forEach((col, i) => { const bx = 60 + i * 60, by = 190 + (i % 2) * 40; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(bx, by + 30); x.lineTo(bx + 10, by + 90); x.stroke(); x.fillStyle = col; x.beginPath(); x.ellipse(bx, by, 22, 28, 0, 0, 7); x.fill(); });
+    x.fillStyle = '#2f7de1'; x.fillRect(180, 470, 50, 70); x.fillStyle = '#e8559b'; x.beginPath(); x.moveTo(375, 470); x.lineTo(425, 470); x.lineTo(445, 545); x.lineTo(355, 545); x.fill();
+    RL.face(x, 'roshan', 205, 440, 48); RL.face(x, 'aykiz', 400, 440, 46);
+    [[40, 560], [120, 575], [500, 570], [560, 550], [300, 585]].forEach(([fx, fy], i) => { x.fillStyle = ['#ff5a7a', '#ffd84a', '#fff', '#ff9ad0', '#ff9a3c'][i]; x.beginPath(); x.arc(fx, fy, 9, 0, 7); x.fill(); });
+    return c.toDataURL('image/jpeg', 0.9);
+  }
+  function person(key) {
+    const c = document.createElement('canvas'); c.width = c.height = 600; const x = c.getContext('2d');
+    const im = RL.photos[key];
+    if (im) { const s = Math.min(im.width, im.height); x.drawImage(im, (im.width - s) / 2, (im.height - s) * 0.2, s, s, 0, 0, 600, 600); }
+    else { sky(x, 600); x.fillStyle = RL.CH[key].color; x.fillRect(150, 400, 300, 200); RL.face(x, key, 300, 270, 200); }
+    try { return c.toDataURL('image/jpeg', 0.9); } catch (e) { return scene(); }
+  }
+  function chips(id, items, key) {
+    const box = document.getElementById(id); box.innerHTML = '';
+    items.forEach(([v, l]) => { const b = document.createElement('button'); b.className = 'chip' + (cfg[key] === v ? ' on' : ''); b.textContent = l; b.onclick = () => { cfg[key] = v; chips(id, items, key); RL.sfx.tick(); }; box.appendChild(b); });
+  }
+  function setup() {
+    clearInterval(timer);
+    app.innerHTML = '<h1>🧩 Photo Puzzle</h1><p class="lead">Slide the tiles to rebuild the picture!</p><div class="label">Choose a picture</div><div class="pics" id="pics"></div>' +
+      '<div class="label">Puzzle size</div><div class="chips" id="sz"></div><button class="big" id="go">▶ Start</button>';
+    chips('sz', [[3, '🌱 3×3'], [4, '🌿 4×4'], [5, '🌳 5×5']], 'n');
+    RL.ready.then(() => {
+      urls.roshan = urls.roshan || person('roshan'); urls.aykiz = urls.aykiz || person('aykiz'); urls.scene = urls.scene || scene();
+      const box = document.getElementById('pics'); box.innerHTML = '';
+      [['roshan', 'Roshan'], ['aykiz', 'Aykiz'], ['scene', 'Fun scene']].forEach(([k, l]) => {
+        const d = document.createElement('div'); d.className = 'pic' + (cfg.pic === k ? ' on' : ''); d.innerHTML = '<img src="' + urls[k] + '"><div>' + l + '</div>';
+        d.onclick = () => { cfg.pic = k; [...box.children].forEach(c => c.classList.remove('on')); d.classList.add('on'); RL.sfx.tick(); }; box.appendChild(d);
+      });
+    });
+    document.getElementById('go').onclick = () => RL.ready.then(play);
+  }
+  function play() {
+    const N = cfg.n, url = urls[cfg.pic] || urls.scene, B = N * N - 1;
+    app.innerHTML = '<div class="bar"><span>🔁 <b id="mv">0</b></span><span>⏱ <b id="tm">0</b>s</span><button class="hb" id="pvb">👁 Peek</button><button class="hb" id="nb">🔢 Numbers</button></div><div id="board"><div id="pv"></div></div>';
+    const bs = Math.min(innerWidth - 40, innerHeight - 190, 640), board = document.getElementById('board');
+    board.style.width = board.style.height = bs + 'px'; board.style.setProperty('--nf', Math.max(11, Math.round(bs / N * 0.18)) + 'px');
+    document.getElementById('pv').style.backgroundImage = 'url(' + url + ')';
+    let arr = [...Array(N * N).keys()];
+    for (let tries = 0; tries < 5; tries++) {
+      let b = B, prev = -1;
+      for (let k = 0; k < N * N * 30; k++) {
+        const r = Math.floor(b / N), c = b % N, nb = [];
+        if (r > 0) nb.push(b - N); if (r < N - 1) nb.push(b + N); if (c > 0) nb.push(b - 1); if (c < N - 1) nb.push(b + 1);
+        const opts = nb.filter(p => p !== prev), p = opts[Math.floor(Math.random() * opts.length)];
+        [arr[b], arr[p]] = [arr[p], arr[b]]; prev = b; b = p;
+      }
+      if (arr.some((v, i) => v !== i)) break;
+    }
+    const els = {};
+    function place(id) { const p = arr.indexOf(id), e = els[id]; e.style.left = (p % N) * 100 / N + '%'; e.style.top = Math.floor(p / N) * 100 / N + '%'; }
+    function mkTile(id) {
+      const e = document.createElement('div'); e.className = 't'; e.style.width = e.style.height = 100 / N + '%';
+      e.style.backgroundImage = 'url(' + url + ')'; e.style.backgroundSize = N * 100 + '% ' + N * 100 + '%';
+      e.style.backgroundPosition = (id % N) / (N - 1) * 100 + '% ' + Math.floor(id / N) / (N - 1) * 100 + '%';
+      e.innerHTML = '<b>' + (id + 1) + '</b>'; els[id] = e; board.appendChild(e); place(id);
+      e.onpointerdown = () => tap(id);
+    }
+    for (let id = 0; id < B; id++) mkTile(id);
+    let moves = 0, secs = 0, started = false, done = false;
+    function tap(id) {
+      if (done) return;
+      if (!started) { started = true; timer = setInterval(() => { secs++; document.getElementById('tm').textContent = secs; }, 1000); }
+      const p = arr.indexOf(id), b = arr.indexOf(B), pr = Math.floor(p / N), pc = p % N, br = Math.floor(b / N), bc = b % N;
+      if (pr !== br && pc !== bc) return;
+      const step = pr === br ? (pc < bc ? -1 : 1) : (pr < br ? -N : N);   // direction from blank toward tile
+      const dir = pr === br ? (bc > pc ? 1 : -1) : (br > pr ? N : -N);    // direction from tile toward blank
+      let cur = b; const moved = [];
+      while (cur !== p) { const from = cur + step; arr[cur] = arr[from]; moved.push(arr[cur]); cur = from; }
+      arr[p] = B; moved.forEach(place); moves++; document.getElementById('mv').textContent = moves; RL.sfx.tick();
+      if (arr.every((v, i) => v === i)) win();
+    }
+    document.getElementById('pvb').onclick = () => { const pv = document.getElementById('pv'); pv.classList.add('on'); setTimeout(() => pv.classList.remove('on'), 1600); };
+    document.getElementById('nb').onclick = () => document.getElementById('app').classList.toggle('nonum');
+    function win() {
+      done = true; clearInterval(timer); mkTile(B); els[B].style.opacity = 0; els[B].style.transition = 'opacity .5s'; setTimeout(() => els[B].style.opacity = 1, 30);
+      RL.sfx.ok();
+      const score = Math.max(50, N * N * 120 - moves * 4 - secs * 2);
+      setTimeout(() => RL.over({ id: 'puzzle', title: 'Puzzle solved! 🧩', sub: moves + ' moves • ' + secs + ' seconds', score, thr: [N * N * 40, N * N * 70, N * N * 95], retry: setup }), 1100);
+    }
+  }
+  setup();
+})();
+</script>
+</body></html>

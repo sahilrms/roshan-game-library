@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Fruit Slicer</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand;
+  const FRUITS = [['🍉', '#ff4d6d'], ['🍎', '#e63946'], ['🍌', '#ffe45c'], ['🍊', '#ff9a3c'], ['🍇', '#9a4be0'], ['🍓', '#ff3d5a'], ['🍍', '#ffd84a'], ['🥝', '#8ad24a'], ['🍑', '#ffa07a'], ['🍐', '#b8e04a']];
+  let state = 'menu', objs, halves, parts, trail, splats, floats, score, lives, frame, nextWave, swipeN, flash, shake, best;
+  objs = []; halves = []; parts = []; trail = []; splats = []; floats = []; frame = 0; shake = 0; flash = 0; score = 0; lives = 3;
+  let down = false, last = null;
+
+  function start() { objs = []; halves = []; parts = []; trail = []; splats = []; floats = []; score = 0; lives = 3; frame = 0; nextWave = 40; swipeN = 0; flash = 0; shake = 0; state = 'play'; }
+  function throwOne(bombP) {
+    const x = R(140, W - 140), bomb = Math.random() < bombP, f = FRUITS[Math.floor(Math.random() * FRUITS.length)];
+    objs.push({ x, y: H + 40, vx: (W / 2 - x) * R(0.004, 0.011) + R(-1, 1), vy: -R(14.5, 19), r: 36, bomb, e: bomb ? '💣' : f[0], c: f[1], rot: 0, sp: R(-0.08, 0.08), seen: false });
+  }
+  function slice(o, ang) {
+    o.dead = true;
+    if (o.bomb) { lives--; flash = 20; shake = 20; RL.sfx.hit(); for (let i = 0; i < 25; i++) parts.push({ x: o.x, y: o.y, vx: R(-8, 8), vy: R(-8, 8), l: R(15, 35), c: Math.random() < 0.5 ? '#ffb02e' : '#ff5a3c', s: R(3, 7) }); floats.push({ t: 'BOOM! -1 ♥', x: o.x, y: o.y, l: 50, c: '#ff6a6a' }); swipeN = 0; if (lives <= 0) end(); return; }
+    swipeN++; score += swipeN >= 3 ? 2 : 1; RL.sfx.slice(); RL.sfx.pop(400 + swipeN * 80);
+    if (swipeN === 3) floats.push({ t: 'COMBO!', x: o.x, y: o.y - 30, l: 50, c: '#ffe680' });
+    halves.push({ e: o.e, x: o.x, y: o.y, vx: o.vx - 2, vy: o.vy * 0.4, rot: o.rot, sp: -0.1 - R(0, 0.1), side: -1, l: 80 });
+    halves.push({ e: o.e, x: o.x, y: o.y, vx: o.vx + 2, vy: o.vy * 0.4, rot: o.rot, sp: 0.1 + R(0, 0.1), side: 1, l: 80 });
+    for (let i = 0; i < 14; i++) parts.push({ x: o.x, y: o.y, vx: R(-5, 5), vy: R(-6, 2), l: R(20, 40), c: o.c, s: R(3, 7) });
+    splats.push({ x: o.x, y: o.y, r: R(30, 55), c: o.c, l: 240 });
+  }
+  function end() { state = 'over'; RL.over({ id: 'fruit', title: 'Fruit Ninja Roshan!', sub: 'What a slicing session', score, thr: [25, 60, 120], retry: start }); }
+  function segDist(ax, ay, bx, by, px, py) {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  function update() {
+    trail.forEach(t => t.l--); trail = trail.filter(t => t.l > 0);
+    parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += 0.3; q.l--; }); parts = parts.filter(q => q.l > 0);
+    floats.forEach(f => { f.y -= 1; f.l--; }); floats = floats.filter(f => f.l > 0);
+    splats.forEach(s => s.l--); splats = splats.filter(s => s.l > 0);
+    halves.forEach(h => { h.x += h.vx; h.y += h.vy; h.vy += 0.35; h.rot += h.sp; h.l--; }); halves = halves.filter(h => h.l > 0 && h.y < H + 80);
+    if (flash > 0) flash--; if (shake > 0) shake--;
+    if (state !== 'play') return;
+    frame++;
+    const d = Math.min(1, frame / 3000);
+    nextWave--;
+    if (nextWave <= 0) {
+      const n = 1 + Math.floor(Math.random() * (2 + d * 3));
+      for (let i = 0; i < n; i++) throwOne(0.1 + d * 0.12);
+      nextWave = R(55, 90) - d * 25;
+    }
+    objs.forEach(o => {
+      o.x += o.vx; o.y += o.vy; o.vy += 0.28; o.rot += o.sp;
+      if (o.y < H - 20) o.seen = true;
+      if (o.y > H + 50 && o.vy > 0 && o.seen && !o.dead) {
+        o.dead = true;
+        if (!o.bomb) { lives--; RL.sfx.bad(); floats.push({ t: 'Missed! -1 ♥', x: Math.min(Math.max(o.x, 80), W - 80), y: H - 50, l: 50, c: '#ff9a9a' }); if (lives <= 0) end(); }
+      }
+    });
+    objs = objs.filter(o => !o.dead && o.y < H + 120);
+  }
+
+  function emoji(s, x, y, size) { ctx.font = size + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+
+  function draw() {
+    ctx.save(); if (shake > 0) ctx.translate(R(-6, 6), R(-6, 6));
+    const g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 640); g.addColorStop(0, '#b8793a'); g.addColorStop(1, '#4a2a12');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 3; for (let y = 40; y < H; y += 56) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y + 6); ctx.stroke(); }
+    splats.forEach(s => { ctx.globalAlpha = Math.min(0.5, s.l / 200); ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+    if (state !== 'menu') {
+      objs.forEach(o => {
+        ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot);
+        if (o.bomb) { ctx.fillStyle = 'rgba(255,60,60,' + (0.25 + 0.2 * Math.sin(frame / 4)) + ')'; ctx.beginPath(); ctx.arc(0, 0, 46, 0, 7); ctx.fill(); }
+        ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 6; emoji(o.e, 0, 0, 78); ctx.restore();
+      });
+      halves.forEach(h => {
+        ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.rot); ctx.globalAlpha = Math.min(1, h.l / 30);
+        ctx.beginPath(); ctx.rect(h.side < 0 ? -50 : 0, -50, 50, 100); ctx.clip(); emoji(h.e, 0, 0, 78); ctx.restore();
+      });
+      parts.forEach(q => { ctx.globalAlpha = Math.min(1, q.l / 15); ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.s, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+      if (trail.length > 1) {
+        for (let i = 1; i < trail.length; i++) {
+          const a = trail[i - 1], b = trail[i], k = b.l / 14;
+          ctx.strokeStyle = 'rgba(255,255,255,' + k + ')'; ctx.lineWidth = 10 * k + 2; ctx.lineCap = 'round';
+          ctx.shadowColor = '#8fe8ff'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+      }
+      floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 20); txt(f.t, f.x, f.y, 30, f.c, 'center'); }); ctx.globalAlpha = 1;
+      txt('🍉 ' + score, W - 20, 32, 34, '#fff', 'right');
+      for (let i = 0; i < 3; i++) txt(i < lives ? '♥' : '♡', W - 24 - i * 34, 74, 32, i < lives ? '#ff5a7a' : '#aaa', 'right');
+      if (frame < 220 && state === 'play') { ctx.globalAlpha = Math.min(1, (220 - frame) / 40); txt('Swipe across the fruit to slice it! Avoid bombs 💣', W / 2, 140, 26, '#fff', 'center'); ctx.globalAlpha = 1; }
+    }
+    ctx.restore();
+    if (flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + flash / 30 + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function addTrail(p) {
+    if (last) {
+      objs.forEach(o => { if (!o.dead && segDist(last.x, last.y, p.x, p.y, o.x, o.y) < o.r + 6 && Math.hypot(p.x - last.x, p.y - last.y) > 4) slice(o); });
+    }
+    trail.push({ x: p.x, y: p.y, l: 14 }); last = p;
+  }
+  cv.addEventListener('pointerdown', e => { if (state !== 'play') return; down = true; swipeN = 0; last = null; try { cv.setPointerCapture(e.pointerId); } catch (x) {}; addTrail(pos(e)); });
+  cv.addEventListener('pointermove', e => { if (down && state === 'play') addTrail(pos(e)); });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false; last = null; if (swipeN >= 3) { score += swipeN; floats.push({ t: swipeN + ' fruit combo! +' + swipeN, x: W / 2, y: 260, l: 60, c: '#ffe680' }); RL.sfx.ok(); } swipeN = 0; }));
+  RL.loop(update, draw);
+  RL.menu('🍉 Fruit Slicer', [{ emoji: '🔪', label: 'Start slicing!', val: 1, sub: 'Swipe fruit, dodge bombs' }], start);
+})();
+</script>
+</body></html>

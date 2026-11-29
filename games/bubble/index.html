@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bubble Pop</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const R = RL.rand;
+  const COLS = ['#ff5a7a', '#ffd84a', '#4cc9ff', '#5ae07a', '#b46cff', '#ff9a3c'];
+  let state = 'menu', bubs, parts, floats, score, time, frame, spawnT, chain;
+  bubs = []; parts = []; floats = []; frame = 0; score = 0; time = 3600;
+
+  function start() { bubs = []; parts = []; floats = []; score = 0; time = 60 * 60; frame = 0; spawnT = 0; chain = 0; state = 'play'; for (let i = 0; i < 6; i++) spawn(R(60, 400)); }
+  function spawn(yOff) {
+    const r0 = Math.random();
+    if (r0 < 0.05) { bubs.push({ x: R(60, W - 60), y: H + 40 - (yOff ? -yOff : 0), r: 34, vy: -R(1, 1.6), ph: R(0, 6), kind: 'clock', c: '#9fd8ff' }); return; }
+    if (r0 < 0.09) { bubs.push({ x: R(60, W - 60), y: H + 40, r: 38, vy: -R(1, 1.5), ph: R(0, 6), kind: 'rainbow', c: '#fff' }); return; }
+    const ci = Math.floor(Math.random() * COLS.length), n = 1 + Math.floor(Math.random() * 4), cx = R(80, W - 80), vy = -R(0.9, 1.7), ph = R(0, 6), y0 = H + 40 + (yOff || 0) * 0;
+    for (let i = 0; i < n; i++) { const r = R(26, 38); bubs.push({ x: cx + (i ? R(-1, 1) * 56 * i * 0.7 : 0), y: yOff ? H - yOff + R(-20, 20) : y0 + R(0, 50), r, vy, ph, kind: 'n', c: COLS[ci], ci }); }
+  }
+  function burst(b, n) {
+    for (let i = 0; i < 10; i++) { const a = R(0, 6.28), s = R(1, 4); parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: R(15, 30), c: b.c === '#fff' ? COLS[i % 6] : b.c, s: R(2, 5) }); }
+    parts.push({ x: b.x, y: b.y, ring: b.r, l: 14, c: '#fff' });
+    RL.sfx.pop(300 + Math.min(n, 12) * 60);
+  }
+  function tap(p) {
+    if (state !== 'play') return;
+    let hit = null;
+    for (let i = bubs.length - 1; i >= 0; i--) { const b = bubs[i]; if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + 8) { hit = b; break; } }
+    if (!hit) return;
+    let set = [];
+    if (hit.kind === 'clock') { set = [hit]; time = Math.min(time + 300, 90 * 60); floats.push({ t: '+5 seconds!', x: hit.x, y: hit.y, l: 60, c: '#9fd8ff' }); }
+    else if (hit.kind === 'rainbow') {
+      const cnt = {}; bubs.forEach(b => { if (b.kind === 'n') cnt[b.ci] = (cnt[b.ci] || 0) + 1; });
+      let bestC = -1, bn = 0; for (const k in cnt) if (cnt[k] > bn) { bn = cnt[k]; bestC = +k; }
+      set = bubs.filter(b => b === hit || (b.kind === 'n' && b.ci === bestC));
+      score += set.length * 15; floats.push({ t: 'RAINBOW! +' + set.length * 15, x: hit.x, y: hit.y, l: 70, c: '#ffe680' });
+    } else {
+      const seen = new Set([hit]), q = [hit];
+      while (q.length) { const a = q.pop(); bubs.forEach(b => { if (!seen.has(b) && b.kind === 'n' && b.ci === a.ci && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + 6) { seen.add(b); q.push(b); } }); }
+      set = [...seen]; const n = set.length, pts = n * 10 + (n >= 3 ? (n - 2) * 10 : 0);
+      score += pts; floats.push({ t: (n >= 3 ? 'Chain x' + n + '! ' : '') + '+' + pts, x: hit.x, y: hit.y, l: 60, c: n >= 3 ? '#ffe680' : '#fff' });
+    }
+    set.forEach((b, i) => burst(b, set.length)); bubs = bubs.filter(b => !set.includes(b));
+  }
+  function update() {
+    parts.forEach(q => { if (q.ring) { q.ring += 3; } else { q.x += q.vx; q.y += q.vy; q.vy += 0.1; } q.l--; }); parts = parts.filter(q => q.l > 0);
+    floats.forEach(f => { f.y -= 1; f.l--; }); floats = floats.filter(f => f.l > 0);
+    if (state !== 'play') return;
+    frame++; time--;
+    spawnT--; if (spawnT <= 0 && bubs.length < 46) { spawn(0); spawnT = R(18, 34); }
+    bubs.forEach(b => { b.y += b.vy; b.x += Math.sin(frame / 40 + b.ph) * 0.6; });
+    bubs = bubs.filter(b => b.y > -60);
+    if (time <= 0) { state = 'over'; RL.over({ id: 'bubble', title: "Time's up!", sub: 'Great popping!', score, thr: [400, 900, 1500], retry: start }); }
+  }
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,40,90,.55)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function draw() {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0f4c9a'); g.addColorStop(1, '#46c6e8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 5; i++) { const x = 100 + i * 200; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 70, 0); ctx.lineTo(x + 20, H); ctx.lineTo(x - 90, H); ctx.fill(); }
+    if (state !== 'menu') {
+      bubs.forEach(b => {
+        ctx.save(); ctx.translate(b.x, b.y);
+        let fill;
+        if (b.kind === 'rainbow') { fill = ctx.createLinearGradient(-b.r, -b.r, b.r, b.r);['#ff5a7a', '#ffd84a', '#5ae07a', '#4cc9ff', '#b46cff'].forEach((c, i) => fill.addColorStop(i / 4, c)); }
+        else { fill = ctx.createRadialGradient(-b.r * 0.35, -b.r * 0.4, b.r * 0.1, 0, 0, b.r); fill.addColorStop(0, 'rgba(255,255,255,.9)'); fill.addColorStop(0.35, b.c); fill.addColorStop(1, b.c); }
+        ctx.globalAlpha = 0.9; ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(0, 0, b.r, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, b.r - 1, 0, 7); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-b.r * 0.38, -b.r * 0.42, b.r * 0.22, b.r * 0.12, -0.7, 0, 7); ctx.fill();
+        if (b.kind === 'clock') { ctx.font = '36px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⏱️', 0, 2); }
+        if (b.kind === 'rainbow') { ctx.font = '34px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🌈', 0, 2); }
+        ctx.restore();
+      });
+      parts.forEach(q => { ctx.globalAlpha = Math.min(1, q.l / 12); if (q.ring) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y, q.ring, 0, 7); ctx.stroke(); } else { ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.s, 0, 7); ctx.fill(); } }); ctx.globalAlpha = 1;
+      floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 20); txt(f.t, f.x, f.y, 30, f.c, 'center'); }); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(130, 18, 400, 18);
+      ctx.fillStyle = time < 600 ? '#ff6a6a' : '#7aff7a'; ctx.fillRect(130, 18, 400 * Math.max(0, time) / 5400, 18);
+      txt(Math.ceil(time / 60) + 's', 545, 28, 22, '#fff');
+      txt('Score ' + score, W - 20, 30, 30, '#fff', 'right');
+      if (frame < 220 && state === 'play') { ctx.globalAlpha = Math.min(1, (220 - frame) / 40); txt('Pop bubbles! Same-colour neighbours pop together 🫧', W / 2, 110, 26, '#fff', 'center'); ctx.globalAlpha = 1; }
+    }
+  }
+  cv.addEventListener('pointerdown', e => tap(pos(e)));
+  RL.loop(update, draw);
+  RL.menu('🫧 Bubble Pop', [{ emoji: '👆', label: 'Start popping!', val: 1, sub: '60 seconds • chain same colours' }], start);
+})();
+</script>
+</body></html>

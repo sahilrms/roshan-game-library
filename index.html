@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10163a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
+<title>Roshan's Game Library</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="shared/style.css">
+<style>
+  body{background:linear-gradient(180deg,#3a2f9a 0%,#1d2a7a 45%,#10163a 100%) fixed}
+  .wrap{padding-top:max(14px,env(safe-area-inset-top))}
+  .hero{display:flex;align-items:center;justify-content:center;gap:clamp(8px,3vw,22px);margin-bottom:6px}
+  .hero img{animation:bob 3s ease-in-out infinite}
+  .hero img:last-child{animation-delay:-1.5s}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .hero h1{margin:0;font-size:clamp(28px,6vw,54px);line-height:1.05;text-shadow:0 4px 0 #7a1f3a,0 0 24px rgba(255,216,74,.5);color:#ffd84a}
+  .hero h1 small{display:block;font-size:.5em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+  .badge{max-width:420px;margin:10px auto 16px;background:rgba(0,0,0,.3);border:3px solid rgba(255,255,255,.5);border-radius:22px;padding:10px 16px;text-align:center;font-weight:bold}
+  .badge .pb{height:14px;border-radius:8px;background:rgba(255,255,255,.2);margin-top:8px;overflow:hidden}
+  .badge .pb i{display:block;height:100%;background:linear-gradient(90deg,#ffd84a,#ff9a3c);border-radius:8px;transition:width .6s}
+  .tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:16px}
+  .gc{position:relative;display:block;text-decoration:none;color:#fff;border-radius:24px;border:4px solid rgba(255,255,255,.85);overflow:hidden;box-shadow:0 8px 0 rgba(0,0,0,.35),0 14px 24px rgba(0,0,0,.3);transition:transform .15s;touch-action:manipulation}
+  .gc:active{transform:translateY(5px) scale(.98);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+  .gc .ic{font-size:72px;text-align:center;padding:18px 0 4px;filter:drop-shadow(0 6px 4px rgba(0,0,0,.35))}
+  .gc .nm{font-weight:bold;font-size:21px;text-align:center;padding:0 8px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+  .gc .tg{font-size:14px;text-align:center;opacity:.92;padding:2px 8px 6px}
+  .gc .bs{background:rgba(0,0,0,.3);text-align:center;padding:6px;font-size:15px;font-weight:bold}
+  .gc .nw{position:absolute;top:8px;right:-30px;background:#ff4d6d;color:#fff;font-size:12px;font-weight:bold;padding:3px 34px;transform:rotate(35deg)}
+  .foot{text-align:center;opacity:.7;margin-top:26px;font-size:14px}
+  #install{display:none;position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));padding:10px 16px;border-radius:22px;border:3px solid #fff;background:#2fa84f;color:#fff;font-weight:bold;font-size:16px;z-index:5;touch-action:manipulation}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <span id="f1"></span>
+    <h1>Roshan's<br>Game Library<small>with Aykiz</small></h1>
+    <span id="f2"></span>
+  </div>
+  <div class="badge" id="badge"></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="grid" id="grid"></div>
+  <div class="foot">Made with love for Roshan &amp; Aykiz &#128153;</div>
+</div>
+<button id="install">&#128242; Install</button>
+<script>window.RL_NOHOME = true; window.RL_NOFS = true;</script>
+<script src="shared/lib.js"></script>
+<script>
+const GAMES = [
+  { id:'adventure', name:"Roshan's Adventure", emoji:'🏃', tag:'Jump, collect & stomp!', cat:'action', c:['#43c6ff','#2f7de1'], path:'games/adventure/' },
+  { id:'space', name:'Space Defender', emoji:'🚀', tag:'Blast aliens & a boss', cat:'action', c:['#7a68e0','#2b1f7a'] },
+  { id:'runner', name:'Jungle Run', emoji:'🌴', tag:'Run, jump & slide', cat:'action', c:['#7bd35a','#2f8a3a'] },
+  { id:'fruit', name:'Fruit Slicer', emoji:'🍉', tag:'Swipe to slice!', cat:'action', c:['#ff7a7a','#c4224a'] },
+  { id:'bubble', name:'Bubble Pop', emoji:'🫧', tag:'Pop chains of bubbles', cat:'action', c:['#5ad6ff','#2f7de1'] },
+  { id:'race', name:'Car Race', emoji:'🏎️', tag:'Dodge traffic, go fast', cat:'action', c:['#ff9a3c','#c4521a'] },
+  { id:'sports', name:'Sports Stars', emoji:'⚽', tag:'Penalties & cricket', cat:'action', c:['#58c96a','#1f7a3a'] },
+  { id:'math', name:'Math Monsters', emoji:'👾', tag:'Solve sums to win', cat:'brain', c:['#b06cff','#5a2aa8'] },
+  { id:'memory', name:'Memory Match', emoji:'🃏', tag:'Flip & find the pairs', cat:'brain', c:['#ff8ac0','#b02a78'] },
+  { id:'wordsearch', name:'Word Hunt', emoji:'🔤', tag:'Find words in grids', cat:'brain', c:['#ffd84a','#d68a00'] },
+  { id:'wordbuilder', name:'Word Builder', emoji:'🔠', tag:'Build words from letters', cat:'brain', c:['#4cd98a','#1a7a52'] },
+  { id:'puzzle', name:'Photo Puzzle', emoji:'🧩', tag:'Slide the tiles', cat:'brain', c:['#4fd1c5','#1a7a8a'] },
+  { id:'quiz', name:'Quiz Time', emoji:'❓', tag:'How clever are you?', cat:'brain', c:['#ff9a8a','#c43a3a'] },
+  { id:'tictactoe', name:'Tic Tac Toe', emoji:'❌', tag:'Roshan vs Aykiz!', cat:'brain', c:['#6aa8ff','#2a4ab0'] },
+  { id:'pet', name:'Pet Catcher', emoji:'🐶', tag:'Tap the pets!', cat:'fun', c:['#8be07a','#3a9a3a'] },
+  { id:'drawing', name:'Drawing Pad', emoji:'🎨', tag:'Draw, stamp & save', cat:'fun', c:['#ff9ad0','#8a3ae0'] }
+];
+const TABS = [['all','🎮 All'],['action','⚡ Action'],['brain','🧠 Brain'],['fun','🎉 Fun']];
+let cat = 'all';
+
+function best(g) {
+  if (g.id === 'adventure') {
+    let v = 0; try { v = +localStorage.getItem('roshanBest') || 0; } catch (e) {}
+    return v;
+  }
+  return RL.best(g.id);
+}
+function render() {
+  const grid = document.getElementById('grid'); grid.innerHTML = '';
+  GAMES.filter(g => cat === 'all' || g.cat === cat).forEach(g => {
+    const a = document.createElement('a');
+    a.className = 'gc'; a.href = (g.path || 'games/' + g.id + '/');
+    a.style.background = 'linear-gradient(160deg,' + g.c[0] + ',' + g.c[1] + ')';
+    const b = best(g);
+    a.innerHTML = (b ? '' : '<div class="nw">NEW</div>') + '<div class="ic">' + g.emoji + '</div><div class="nm">' + g.name + '</div><div class="tg">' + g.tag + '</div><div class="bs">' + (b ? '🏆 Best: ' + b : '▶ Play now') + '</div>';
+    grid.appendChild(a);
+  });
+  const tabs = document.getElementById('tabs'); tabs.innerHTML = '';
+  TABS.forEach(([k, l]) => {
+    const t = document.createElement('button'); t.className = 'chip' + (k === cat ? ' on' : ''); t.textContent = l;
+    t.onclick = () => { cat = k; render(); }; tabs.appendChild(t);
+  });
+}
+function badge() {
+  const d = RL.data(), L = RL.levelInfo(d.stars);
+  document.getElementById('badge').innerHTML = '⭐ ' + d.stars + ' stars &nbsp;•&nbsp; Level ' + L.level + ': ' + L.title +
+    '<div class="pb"><i style="width:' + (L.into / L.need * 100) + '%"></i></div>' +
+    '<div style="font-size:13px;font-weight:normal;opacity:.85;margin-top:4px">' + (L.need - L.into) + ' more stars to level up!</div>';
+}
+RL.ready.then(() => {
+  document.getElementById('f1').appendChild(RL.faceImg('roshan', 84));
+  document.getElementById('f2').appendChild(RL.faceImg('aykiz', 84));
+  document.querySelectorAll('.hero img').forEach(i => i.style.width = i.style.height = 'clamp(56px,12vw,96px)');
+});
+render(); badge();
+addEventListener('pageshow', () => { render(); badge(); });
+
+/* PWA: offline + install button */
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+let deferred = null; const ib = document.getElementById('install');
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; ib.style.display = 'block'; });
+ib.addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; ib.style.display = 'none'; });
+addEventListener('appinstalled', () => { ib.style.display = 'none'; });
+</script>
+</body>
+</html>

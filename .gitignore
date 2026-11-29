@@ -1,0 +1,9 @@
+# Family photos stay on this computer (add them back on purpose if you want them online)
+photos/*.jpg
+photos/*.jpeg
+photos/*.png
+photos/*.webp
+
+# local tooling
+.claude/
+node_modules/
