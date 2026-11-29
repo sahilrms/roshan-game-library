@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Flag Quiz</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#3a8ae0,#0a1a4a 80%) fixed}
+  .tb{height:12px;background:rgba(0,0,0,.4);border-radius:8px;overflow:hidden;margin:6px 0 10px}
+  .tb i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#5ae07a,#ffd84a,#ff6a6a)}
+  #fl{display:block;margin:6px auto 12px;width:min(78vw,42vh*1.5,360px);height:auto;border:5px solid #fff;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45);background:#fff}
+  .ans{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:640px;margin:0 auto}
+  @media (max-width:480px){.ans{grid-template-columns:1fr}}
+  .ans button{padding:14px 8px;font-size:clamp(20px,4vw,28px);font-weight:bold;border-radius:20px;border:4px solid #fff;background:linear-gradient(#6a8cff,#3a56d0);color:#fff;box-shadow:0 6px 0 #25368f;cursor:pointer;touch-action:manipulation}
+  .ans button.good{background:linear-gradient(#5ae07a,#2fa84f);box-shadow:0 6px 0 #1d7a38}
+  .ans button.bad{background:#777;box-shadow:none}
+  .toast{text-align:center;font-weight:bold;font-size:22px;height:30px;color:#ffe680;margin-top:10px}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  const star = (cx, cy, r, f) => { let p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.4 : r; p.push((cx + Math.cos(a) * rr).toFixed(1) + ',' + (cy + Math.sin(a) * rr).toFixed(1)); } return '<polygon points="' + p.join(' ') + '" fill="' + f + '"/>'; };
+  const H = c => c.map((f, i) => '<rect x="0" y="' + (60 / c.length * i) + '" width="90" height="' + (60 / c.length + 0.5) + '" fill="' + f + '"/>').join('');
+  const V = c => c.map((f, i) => '<rect y="0" x="' + (90 / c.length * i) + '" height="60" width="' + (90 / c.length + 0.5) + '" fill="' + f + '"/>').join('');
+  const cross = (bg, c1, c2, x) => '<rect width="90" height="60" fill="' + bg + '"/>' + (c2 ? '<path d="M' + x + ',0V60M0,30H90" stroke="' + c2 + '" stroke-width="16"/>' : '') + '<path d="M' + x + ',0V60M0,30H90" stroke="' + c1 + '" stroke-width="' + (c2 ? 8 : 10) + '"/>';
+  const FL = {
+    India: H(['#ff9933', '#fff', '#138808']) + '<circle cx="45" cy="30" r="9" fill="none" stroke="#000080" stroke-width="2"/><circle cx="45" cy="30" r="2" fill="#000080"/>',
+    Pakistan: '<rect width="90" height="60" fill="#01411c"/><rect width="22" height="60" fill="#fff"/><circle cx="57" cy="30" r="16" fill="#fff"/><circle cx="62" cy="27" r="14" fill="#01411c"/>' + star(64, 24, 7, '#fff'),
+    Bangladesh: '<rect width="90" height="60" fill="#006a4e"/><circle cx="40" cy="30" r="17" fill="#f42a41"/>',
+    Japan: '<rect width="90" height="60" fill="#fff"/><circle cx="45" cy="30" r="17" fill="#bc002d"/>',
+    China: '<rect width="90" height="60" fill="#de2910"/>' + star(15, 15, 9, '#ffde00') + star(30, 6, 3, '#ffde00') + star(36, 14, 3, '#ffde00') + star(36, 24, 3, '#ffde00') + star(30, 31, 3, '#ffde00'),
+    France: V(['#0055a4', '#fff', '#ef4135']), Italy: V(['#009246', '#fff', '#ce2b37']), Germany: H(['#000', '#dd0000', '#ffce00']), Ireland: V(['#169b62', '#fff', '#ff883e']),
+    Netherlands: H(['#ae1c28', '#fff', '#21468b']), Russia: H(['#fff', '#0039a6', '#d52b1e']), Spain: '<rect width="90" height="60" fill="#aa151b"/><rect y="15" width="90" height="30" fill="#f1bf00"/>',
+    Poland: H(['#fff', '#dc143c']), Ukraine: H(['#0057b7', '#ffd700']), Nigeria: V(['#008751', '#fff', '#008751']), Mexico: V(['#006847', '#fff', '#ce1126']) + '<circle cx="45" cy="30" r="7" fill="#8a5a2b"/>',
+    Sweden: cross('#006aa7', '#fecc00', null, 28), Finland: cross('#fff', '#003580', null, 30), Norway: cross('#ba0c2f', '#00205b', '#fff', 28), Denmark: cross('#c8102e', '#fff', null, 28), Switzerland: '<rect width="90" height="60" fill="#d52b1e"/><rect x="38" y="12" width="14" height="36" fill="#fff"/><rect x="27" y="23" width="36" height="14" fill="#fff"/>',
+    'United Kingdom': '<rect width="90" height="60" fill="#012169"/><path d="M0,0L90,60M90,0L0,60" stroke="#fff" stroke-width="11"/><path d="M0,0L90,60M90,0L0,60" stroke="#c8102e" stroke-width="4"/><path d="M45,0V60M0,30H90" stroke="#fff" stroke-width="18"/><path d="M45,0V60M0,30H90" stroke="#c8102e" stroke-width="10"/>',
+    Brazil: '<rect width="90" height="60" fill="#009c3b"/><polygon points="45,6 84,30 45,54 6,30" fill="#ffdf00"/><circle cx="45" cy="30" r="14" fill="#002776"/>',
+    'United States': Array.from({ length: 13 }, (_, i) => '<rect y="' + (i * 60 / 13) + '" width="90" height="' + (60 / 13 + 0.3) + '" fill="' + (i % 2 ? '#fff' : '#b22234') + '"/>').join('') + '<rect width="38" height="32" fill="#3c3b6e"/>' + [0, 1, 2, 3].map(r => [0, 1, 2, 3, 4].map(c => '<circle cx="' + (5 + c * 7 + (r % 2) * 3) + '" cy="' + (5 + r * 7) + '" r="1.6" fill="#fff"/>').join('')).join(''),
+    Turkey: '<rect width="90" height="60" fill="#e30a17"/><circle cx="36" cy="30" r="14" fill="#fff"/><circle cx="40" cy="30" r="11.5" fill="#e30a17"/>' + star(52, 30, 7, '#fff'),
+    Greece: Array.from({ length: 9 }, (_, i) => '<rect y="' + (i * 60 / 9) + '" width="90" height="' + (60 / 9 + 0.3) + '" fill="' + (i % 2 ? '#fff' : '#0d5eaf') + '"/>').join('') + '<rect width="33.4" height="33.4" fill="#0d5eaf"/><path d="M16.7,0V33.4M0,16.7H33.4" stroke="#fff" stroke-width="6"/>',
+    Argentina: H(['#74acdf', '#fff', '#74acdf']) + '<circle cx="45" cy="30" r="6" fill="#f6b40e"/>'
+  };
+  const NAMES = Object.keys(FL);
+  function play() {
+    const qs = RL.shuffle(NAMES).slice(0, 10); let i = 0, score = 0, streak = 0, right = 0, tleft = 0, locked = false, timer = null; const TMAX = 12000;
+    app.innerHTML = '<div class="bar"><span id="qn"></span><span>⭐ <b id="sc">0</b></span><span id="st"></span></div><div class="tb"><i id="tb"></i></div><svg id="fl" viewBox="0 0 90 60"></svg><div class="ans" id="ans"></div><div class="toast" id="ts"></div>'; const $ = id => document.getElementById(id);
+    function next() {
+      if (i >= qs.length) return RL.over({ id: 'flags', title: right >= 8 ? 'World explorer! 🌍' : 'Nice job!', sub: right + ' of 10 flags', score, thr: [500, 800, 1100], retry: play });
+      const c = qs[i]; locked = false; tleft = TMAX; $('qn').textContent = 'Flag ' + (i + 1) + '/10'; $('fl').innerHTML = FL[c]; $('ts').textContent = '';
+      const opts = RL.shuffle([c, ...RL.shuffle(NAMES.filter(n => n !== c)).slice(0, 3)]); $('ans').innerHTML = ''; opts.forEach(o => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => answer(o, b, c); $('ans').appendChild(b); });
+      clearInterval(timer); timer = setInterval(() => { tleft -= 50; $('tb').style.width = Math.max(0, tleft / TMAX * 100) + '%'; if (tleft <= 0) { clearInterval(timer); answer(null, null, c); } }, 50);
+    }
+    function answer(o, b, c) {
+      if (locked) return; locked = true; clearInterval(timer); [...$('ans').children].forEach(x => { if (x.textContent === c) x.classList.add('good'); });
+      if (o === c) { streak++; right++; const p = 100 + Math.ceil(tleft / TMAX * 50) + (streak >= 3 ? 25 : 0); score += p; $('ts').textContent = '🎉 ' + c + '! +' + p; RL.sfx.ok(); } else { streak = 0; if (b) b.classList.add('bad'); $('ts').textContent = o ? 'It was ' + c : '⏰ Time up! ' + c; RL.sfx.bad(); }
+      $('sc').textContent = score; $('st').textContent = streak > 1 ? '🔥 x' + streak : ''; i++; setTimeout(next, 1300);
+    }
+    next();
+  }
+  app.innerHTML = '<h1>🏳️ Flag Quiz</h1><p class="lead">Can you name the country from its flag?<br>10 flags • answer fast for bonus points!</p><button class="big" id="go">▶ Start</button>'; document.getElementById('go').onclick = play;
+})();
+</script>
+</body></html>

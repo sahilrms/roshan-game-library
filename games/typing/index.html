@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Typing Race</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#2a8a5a,#06261f 80%) fixed}
+  .track{position:relative;height:64px;background:#3a3d45;border-radius:32px;margin:10px 0;border:3px solid #fff;overflow:hidden}
+  .track::after{content:"🏁";position:absolute;right:10px;top:12px;font-size:32px}
+  .track .dash{position:absolute;left:0;right:0;top:30px;border-top:4px dashed rgba(255,255,255,.35)}
+  .car{position:absolute;top:6px;left:0;transition:left .25s;display:flex;align-items:center;gap:2px}
+  .car img{width:48px;height:48px;border-radius:50%;object-fit:cover;border:3px solid #fff}
+  .car span{font-size:40px}
+  .wordbox{text-align:center;font-size:clamp(40px,9vw,76px);font-weight:bold;letter-spacing:6px;margin:14px 0 6px;min-height:90px;text-shadow:0 4px 0 rgba(0,0,0,.4)}
+  .wordbox .d{color:#7aff9a}.wordbox .n{color:#ffe680;text-decoration:underline}
+  .kbd{display:flex;flex-direction:column;gap:7px;align-items:center;margin-top:10px}
+  .kr{display:flex;gap:6px}
+  .k{width:clamp(30px,8vw,56px);height:clamp(40px,9vw,54px);border-radius:10px;border:3px solid #fff;background:linear-gradient(#6a8cff,#3a56d0);color:#fff;font-weight:bold;font-size:clamp(16px,3.4vw,24px);cursor:pointer;box-shadow:0 4px 0 #25368f;touch-action:manipulation}
+  .k.next{background:linear-gradient(#ffe680,#d6a800);color:#432;animation:nx .5s infinite alternate}
+  @keyframes nx{to{transform:translateY(-3px)}}
+  .k:active{transform:translateY(3px);box-shadow:none}
+  .big2{font-size:clamp(20px,4vw,28px);text-align:center;margin:4px 0;color:#ffe680;font-weight:bold;min-height:34px}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app'), cfg = { l: 1, me: 'roshan' }, N = 12; let timer = null, kh = null;
+  const WL = { 0: 'CAT DOG SUN HAT BOX CUP BED PEN BUS FOX BAT PIG RED BIG TOP', 1: 'LION BIRD FISH TREE MOON STAR CAKE BOOK JUMP SING PLAY FROG RAIN SNOW BLUE GAME', 2: 'ROCKET PLANET TIGER MONKEY BANANA CASTLE DRAGON FLOWER GARDEN PIRATE WINDOW RAINBOW ELEPHANT DINOSAUR' };
+  function setup() {
+    clearInterval(timer); app.innerHTML = '<h1>⌨️ Typing Race</h1><p class="lead">Type each word to drive your car to the finish line!</p><div class="label">Who are you?</div><div class="chips" id="me"></div><div class="label">Opponent speed</div><div class="chips" id="lv"></div><button class="big" id="go">🏁 Race!</button>';
+    const chips = (id, items, key) => { const box = document.getElementById(id); box.innerHTML = ''; items.forEach(([v, l]) => { const b = document.createElement('button'); b.className = 'chip' + (cfg[key] === v ? ' on' : ''); b.textContent = l; b.onclick = () => { cfg[key] = v; chips(id, items, key); RL.sfx.tick(); }; box.appendChild(b); }); };
+    chips('me', [['roshan', 'Roshan'], ['aykiz', 'Aykiz']], 'me'); chips('lv', [[0, '🐢 Easy'], [1, '🚗 Medium'], [2, '🚀 Hard']], 'l'); document.getElementById('go').onclick = () => RL.ready.then(race);
+  }
+  function race() {
+    const words = RL.shuffle(WL[cfg.l].split(' ')).slice(0, N); let wi = 0, pos = 0, cpu = 0, over = false, errs = 0, t0 = null, chars = 0; const cpuRate = [1 / 330, 1 / 230, 1 / 160][cfg.l];
+    app.innerHTML = '<div class="track"><div class="dash"></div><div class="car" id="c1"></div></div><div class="track"><div class="dash"></div><div class="car" id="c2"><span>🤖</span></div></div><div class="wordbox" id="wb"></div><div class="big2" id="ms"></div><div class="kbd" id="kb"></div>';
+    const $ = id => document.getElementById(id); const im = RL.faceImg(cfg.me, 48); im.style.width = im.style.height = '48px'; $('c1').appendChild(im);
+    ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach(r => { const row = document.createElement('div'); row.className = 'kr'; r.split('').forEach(ch => { const b = document.createElement('button'); b.className = 'k'; b.textContent = ch; b.dataset.k = ch; b.onclick = () => key(ch); row.appendChild(b); }); $('kb').appendChild(row); });
+    function show() { const w = words[wi]; $('wb').innerHTML = w.split('').map((c, i) => '<span class="' + (i < pos ? 'd' : i === pos ? 'n' : '') + '">' + c + '</span>').join(''); document.querySelectorAll('.k').forEach(k => k.classList.toggle('next', k.dataset.k === w[pos])); $('c1').style.left = 'calc(' + ((wi + pos / w.length) / N * 100) + '% - ' + ((wi + pos / w.length) / N * 70) + 'px)'; $('c2').style.left = 'calc(' + (cpu * 100) + '% - ' + (cpu * 70) + 'px)'; }
+    function key(ch) {
+      if (over) return; if (!t0) t0 = performance.now(); const w = words[wi];
+      if (ch === w[pos]) { pos++; chars++; RL.sfx.tick(); if (pos >= w.length) { wi++; pos = 0; RL.sfx.ok(); if (wi >= N) return end(true); } } else { errs++; RL.sfx.bad(); $('ms').textContent = 'Oops — type ' + w[pos]; setTimeout(() => { $('ms').textContent = ''; }, 700); }
+      show();
+    }
+    function end(win) {
+      over = true; clearInterval(timer); const secs = (performance.now() - (t0 || performance.now())) / 1000, wpm = Math.round(chars / 5 / Math.max(secs, 1) * 60), score = win ? 150 + wpm * 3 - errs * 2 : 20 + wpm; RL.sfx[win ? 'win' : 'lose']();
+      setTimeout(() => RL.over({ id: 'typing', title: win ? 'You won the race! 🏆' : 'The robot won!', sub: wpm + ' words per minute • ' + errs + ' typos', score: Math.max(10, score), thr: [150, 220, 300], retry: setup }), 500);
+    }
+    timer = setInterval(() => { if (!t0 || over) return; cpu += cpuRate * (0.7 + Math.random() * 0.6); if (cpu >= 1) { cpu = 1; show(); end(false); } else show(); }, 100);
+    if (kh) removeEventListener('keydown', kh); kh = e => { if (/^[a-z]$/i.test(e.key)) key(e.key.toUpperCase()); }; addEventListener('keydown', kh);
+    show(); $('ms').textContent = 'Start typing the word!';
+  }
+  setup();
+})();
+</script>
+</body></html>

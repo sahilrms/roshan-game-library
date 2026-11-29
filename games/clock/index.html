@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Clock Master</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#ff9a6a,#5a1a3a 80%) fixed}
+  svg{display:block;margin:6px auto;width:min(70vw,44vh,360px);height:auto;touch-action:none}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:520px;margin:8px auto}
+  .opts button{padding:14px 8px;font-size:clamp(24px,5vw,34px);font-weight:bold;border-radius:20px;border:4px solid #fff;background:linear-gradient(#6a8cff,#3a56d0);color:#fff;box-shadow:0 6px 0 #25368f;cursor:pointer;touch-action:manipulation}
+  .opts button.good{background:linear-gradient(#5ae07a,#2fa84f);box-shadow:0 6px 0 #1d7a38}
+  .opts button.bad{background:#777;box-shadow:none}
+  .ctl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .ctl button{padding:12px 18px;font-size:22px;font-weight:bold;border-radius:18px;border:3px solid #fff;background:rgba(255,255,255,.15);color:#fff;cursor:pointer;touch-action:manipulation}
+  .dig{text-align:center;font-size:clamp(34px,8vw,56px);font-weight:bold;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+  .q{text-align:center;font-size:clamp(20px,4vw,28px);font-weight:bold;color:#ffe680;margin:4px 0}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const app = document.getElementById('app'), cfg = { mode: 'read', lv: 0 }, STEPS = [30, 15, 5];
+  function chips(id, items, key) { const box = document.getElementById(id); box.innerHTML = ''; items.forEach(([v, l]) => { const b = document.createElement('button'); b.className = 'chip' + (cfg[key] === v ? ' on' : ''); b.textContent = l; b.onclick = () => { cfg[key] = v; chips(id, items, key); RL.sfx.tick(); }; box.appendChild(b); }); }
+  function setup() { app.innerHTML = '<h1>🕐 Clock Master</h1><p class="lead">Learn to tell the time!</p><div class="label">Game</div><div class="chips" id="md"></div><div class="label">Level</div><div class="chips" id="lv"></div><button class="big" id="go">▶ Play</button>'; chips('md', [['read', '👀 Read the clock'], ['set', '🖐 Set the clock']], 'mode'); chips('lv', [[0, '🌱 Hours & half hours'], [1, '🌿 Quarter hours'], [2, '🌳 Every 5 minutes']], 'lv'); document.getElementById('go').onclick = play; }
+  function clockSVG(h, m) {
+    const ha = ((h % 12) + m / 60) * 30, ma = m * 6; let s = '<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94" fill="#fff" stroke="#333" stroke-width="6"/>';
+    for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 86 : 80; s += '<line x1="' + (100 + Math.sin(a) * r1) + '" y1="' + (100 - Math.cos(a) * r1) + '" x2="' + (100 + Math.sin(a) * 90) + '" y2="' + (100 - Math.cos(a) * 90) + '" stroke="#333" stroke-width="' + (i % 5 ? 1 : 3) + '"/>'; }
+    for (let i = 1; i <= 12; i++) { const a = i * 30 * Math.PI / 180; s += '<text x="' + (100 + Math.sin(a) * 66) + '" y="' + (100 - Math.cos(a) * 66 + 7) + '" text-anchor="middle" font-size="20" font-weight="bold" fill="#c4224a" font-family="Trebuchet MS,sans-serif">' + i + '</text>'; }
+    s += '<line x1="100" y1="100" x2="' + (100 + Math.sin(ha * Math.PI / 180) * 46) + '" y2="' + (100 - Math.cos(ha * Math.PI / 180) * 46) + '" stroke="#222" stroke-width="8" stroke-linecap="round"/><line x1="100" y1="100" x2="' + (100 + Math.sin(ma * Math.PI / 180) * 70) + '" y2="' + (100 - Math.cos(ma * Math.PI / 180) * 70) + '" stroke="#2f7de1" stroke-width="5" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="#c4224a"/></svg>';
+    return s;
+  }
+  const fmt = (h, m) => h + ':' + String(m).padStart(2, '0'), rt = () => { const st = STEPS[cfg.lv], opts = cfg.lv === 0 ? [0, 30] : cfg.lv === 1 ? [0, 15, 30, 45] : null; return { h: 1 + Math.floor(Math.random() * 12), m: opts ? opts[Math.floor(Math.random() * opts.length)] : Math.floor(Math.random() * 12) * 5 }; };
+  function play() {
+    let n = 0, score = 0, right = 0, cur, locked = false, sh = 12, sm = 0; const TOT = 10;
+    app.innerHTML = '<div class="bar"><span id="pr"></span><span>⭐ <b id="sc">0</b></span></div><div class="q" id="q"></div><div id="ck"></div><div id="ar"></div>'; const $ = id => document.getElementById(id);
+    function next() {
+      if (n >= TOT) return RL.over({ id: 'clock', title: right >= 8 ? 'Time master! 🕐' : 'Well done!', sub: right + ' of ' + TOT + ' correct', score, thr: [500, 800, 1000], retry: setup }); n++; cur = rt(); locked = false; $('pr').textContent = 'Question ' + n + '/' + TOT; $('sc').textContent = score;
+      if (cfg.mode === 'read') {
+        $('q').textContent = 'What time does the clock show?'; $('ck').innerHTML = clockSVG(cur.h, cur.m); const ans = fmt(cur.h, cur.m), set = new Set([ans]); let guard = 0; while (set.size < 4 && guard++ < 60) { const d = Math.random() < 0.5 ? rt() : { h: cur.h, m: (cur.m + STEPS[cfg.lv] * (1 + Math.floor(Math.random() * 3))) % 60 }; set.add(fmt(d.h, d.m)); }
+        $('ar').innerHTML = '<div class="opts"></div>'; RL.shuffle([...set]).forEach(t => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => answer(t === fmt(cur.h, cur.m), b); document.querySelector('.opts').appendChild(b); });
+      } else {
+        sh = 12; sm = 0; $('q').textContent = 'Set the clock to ' + fmt(cur.h, cur.m); draw();
+      }
+    }
+    function draw() { $('ck').innerHTML = clockSVG(sh, sm); $('ar').innerHTML = '<div class="dig">' + fmt(sh, sm) + '</div><div class="ctl"><button id="h1">Hour ➖</button><button id="h2">Hour ➕</button><button id="m1">Min ➖</button><button id="m2">Min ➕</button></div><div class="ctl"><button id="ok" style="background:linear-gradient(#4cd964,#2fa84f)">✔ Check</button></div>'; $('h1').onclick = () => { sh = sh === 1 ? 12 : sh - 1; draw(); RL.sfx.tick(); }; $('h2').onclick = () => { sh = sh === 12 ? 1 : sh + 1; draw(); RL.sfx.tick(); }; $('m1').onclick = () => { sm = (sm - STEPS[cfg.lv] + 60) % 60; draw(); RL.sfx.tick(); }; $('m2').onclick = () => { sm = (sm + STEPS[cfg.lv]) % 60; draw(); RL.sfx.tick(); }; $('ok').onclick = () => answer(sh === cur.h && sm === cur.m); }
+    function answer(ok, btn) {
+      if (locked) return; locked = true; if (ok) { right++; score += 100; RL.sfx.ok(); } else { RL.sfx.bad(); if (btn) btn.classList.add('bad'); }
+      if (cfg.mode === 'read') [...document.querySelectorAll('.opts button')].forEach(b => { if (b.textContent === fmt(cur.h, cur.m)) b.classList.add('good'); }); else { $('ck').innerHTML = clockSVG(cur.h, cur.m); $('q').textContent = ok ? '🎉 Perfect!' : 'It should look like this: ' + fmt(cur.h, cur.m); }
+      $('sc').textContent = score; setTimeout(next, 1400);
+    }
+    next();
+  }
+  setup();
+})();
+</script>
+</body></html>
