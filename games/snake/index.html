@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Snake</title></head>
+<body>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  const { ctx, W, H, pos, cv } = RL.canvas(960, 560, { landscape: true });
+  const CS = 30, COLS = 28, ROWS = 16, OX = 60, OY = 74, R = RL.rand, ri = n => Math.floor(Math.random() * n);
+  let ch = 'roshan', mode = 'walls', state = 'menu';
+  let seg, prev, dir, queue, grow, food, bonus, rocks, score, apples, level, tick, interval, parts, floats, frame, shake;
+  parts = []; floats = []; frame = 0; seg = [{ x: 6, y: 8 }]; prev = seg; dir = { x: 1, y: 0 }; queue = []; rocks = []; score = 0; apples = 0; level = 1; tick = 0; interval = 9; shake = 0;
+
+  function start() {
+    seg = [{ x: 6, y: 8 }, { x: 5, y: 8 }, { x: 4, y: 8 }]; prev = seg.map(s => ({ ...s })); dir = { x: 1, y: 0 }; queue = []; grow = 0;
+    rocks = []; score = 0; apples = 0; level = 1; tick = 0; interval = 9; parts = []; floats = []; bonus = null; shake = 0;
+    spawnFood(); state = 'play';
+  }
+  function free(x, y) { return !seg.some(s => s.x === x && s.y === y) && !rocks.some(r => r.x === x && r.y === y) && !(food && food.x === x && food.y === y) && !(bonus && bonus.x === x && bonus.y === y); }
+  function randFree(minDist) {
+    for (let i = 0; i < 300; i++) { const x = ri(COLS), y = ri(ROWS); if (free(x, y) && (!minDist || Math.abs(x - seg[0].x) + Math.abs(y - seg[0].y) > minDist)) return { x, y }; }
+    return null;
+  }
+  function spawnFood() { food = null; food = randFree(); }
+  function say(t, x, y) { floats.push({ t, x, y, l: 45 }); }
+  const px = c => OX + c * CS + CS / 2, py = r => OY + r * CS + CS / 2;
+  function pop(c, r, n, col) { for (let i = 0; i < n; i++) { const a = R(0, 6.28), s = R(1, 4); parts.push({ x: px(c), y: py(r), vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: R(15, 30), c: col, s: R(3, 6) }); } }
+
+  function die() {
+    state = 'over'; shake = 14; RL.sfx.hit(); pop(seg[0].x, seg[0].y, 24, '#ff5a5a');
+    setTimeout(() => RL.over({ id: 'snake', title: seg.length >= 25 ? 'Giant snake! 🐍' : 'Game over', sub: 'Length ' + seg.length + ' • Level ' + level + (mode === 'wrap' ? ' • Wrap-around' : ''), score, thr: [100, 250, 500], retry: start }), 650);
+  }
+  function step() {
+    if (queue.length) { const d = queue.shift(); if (!(d.x === -dir.x && d.y === -dir.y) && !(d.x === dir.x && d.y === dir.y)) dir = d; }
+    prev = seg.map(s => ({ ...s }));
+    let nx = seg[0].x + dir.x, ny = seg[0].y + dir.y;
+    if (mode === 'wrap') { nx = (nx + COLS) % COLS; ny = (ny + ROWS) % ROWS; } else if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) return die();
+    if (rocks.some(r => r.x === nx && r.y === ny)) return die();
+    const g = grow > 0, body = g ? seg : seg.slice(0, -1);
+    if (body.some(s => s.x === nx && s.y === ny)) return die();
+    seg.unshift({ x: nx, y: ny });
+    if (g) { grow--; prev.push({ ...prev[prev.length - 1] }); } else seg.pop();
+    if (food && food.x === nx && food.y === ny) {
+      grow++; apples++; const pts = 10 + Math.floor(level / 2) * 2; score += pts; RL.sfx.pop(380 + Math.min(apples, 20) * 25); pop(nx, ny, 12, '#ff6a6a'); say('+' + pts, px(nx), py(ny) - 14);
+      spawnFood();
+      if (apples % 5 === 0) {
+        level++; interval = Math.max(4, 9 - Math.floor((level - 1) * 0.7)); say('LEVEL ' + level + '!', W / 2, 60); RL.sfx.ok();
+        for (let i = 0; i < 2 && rocks.length < 14; i++) { const r = randFree(6); if (r) rocks.push(r); }
+      }
+      if (apples % 4 === 0 && !bonus) { const b = randFree(); if (b) bonus = { ...b, t: 300 }; }
+    } else if (bonus && bonus.x === nx && bonus.y === ny) {
+      grow += 2; score += 50; RL.sfx.coin(); pop(nx, ny, 18, '#ffd84a'); say('+50 ⭐', px(nx), py(ny) - 14); bonus = null;
+    }
+  }
+  function update() {
+    frame++;
+    parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += 0.15; q.l--; }); parts = parts.filter(q => q.l > 0);
+    floats.forEach(f => { f.y -= 0.8; f.l--; }); floats = floats.filter(f => f.l > 0);
+    if (shake > 0) shake--;
+    if (state !== 'play') return;
+    if (bonus && --bonus.t <= 0) bonus = null;
+    if (++tick >= interval) { tick = 0; step(); }
+  }
+
+  function txt(s, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px "Trebuchet MS",sans-serif'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function emoji(s, x, y, size) { ctx.font = size + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y + 2); }
+  function lerpPos(i) {
+    const a = prev[i] || seg[i], b = seg[i], t = state === 'play' ? Math.min(1, tick / interval) : 1;
+    if (Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1) return { x: px(b.x), y: py(b.y) };
+    return { x: px(a.x + (b.x - a.x) * t + 0 * 0) - 0, y: py(a.y + (b.y - a.y) * t) };
+  }
+  function draw() {
+    ctx.fillStyle = '#10321f'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); if (shake > 0) ctx.translate(R(-5, 5), R(-5, 5));
+    ctx.fillStyle = mode === 'wrap' ? '#5a4a9a' : '#6a4a1a'; ctx.fillRect(OX - 8, OY - 8, COLS * CS + 16, ROWS * CS + 16);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { ctx.fillStyle = (r + c) % 2 ? '#7bd46a' : '#6cc85c'; ctx.fillRect(OX + c * CS, OY + r * CS, CS, CS); }
+    if (mode === 'wrap') { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 3; ctx.strokeRect(OX, OY, COLS * CS, ROWS * CS); ctx.setLineDash([]); }
+    if (state !== 'menu') {
+      rocks.forEach(r => emoji('🪨', px(r.x), py(r.y), 28));
+      if (food) { ctx.save(); ctx.translate(px(food.x), py(food.y)); const s = 1 + Math.sin(frame / 8) * 0.08; ctx.scale(s, s); emoji('🍎', 0, 0, 28); ctx.restore(); }
+      if (bonus) { ctx.globalAlpha = bonus.t < 90 ? 0.5 + 0.5 * Math.sin(frame / 3) : 1; ctx.save(); ctx.translate(px(bonus.x), py(bonus.y)); ctx.rotate(Math.sin(frame / 10) * 0.2); emoji('⭐', 0, 0, 30); ctx.restore(); ctx.globalAlpha = 1; }
+      const n = seg.length, col = RL.CH[ch].color;
+      for (let i = n - 1; i >= 1; i--) {
+        const p = lerpPos(i), k = 1 - i / n, r = CS * (0.44 + 0.07 * k);
+        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(p.x + 2, p.y + 3, r, 0, 7); ctx.fill();
+        ctx.fillStyle = i % 2 ? col : '#ffffff55'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, r - 3, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(p.x - r * 0.3, p.y - r * 0.3, r * 0.35, 0, 7); ctx.fill();
+      }
+      const h = lerpPos(0);
+      ctx.strokeStyle = '#e63946'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(h.x + dir.x * 14, h.y + dir.y * 14); ctx.lineTo(h.x + dir.x * 26, h.y + dir.y * 26); ctx.stroke();
+      RL.face(ctx, ch, h.x, h.y, CS * 0.62);
+    }
+    parts.forEach(q => { ctx.globalAlpha = Math.min(1, q.l / 12); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, q.s, q.s); }); ctx.globalAlpha = 1;
+    floats.forEach(f => { ctx.globalAlpha = Math.min(1, f.l / 18); txt(f.t, f.x, f.y, 24, '#fff', 'center'); }); ctx.globalAlpha = 1;
+    ctx.restore();
+    if (state !== 'menu') {
+      txt('Score ' + score, 600, 30, 28, '#fff', 'right'); txt('🍎 ' + apples, 760, 30, 26, '#ffe680', 'right'); txt('Level ' + level, W - 24, 30, 26, '#fff', 'right');
+      txt('Best ' + RL.best('snake'), 130, 30, 20, '#cfe');
+      if (frame < 240 && state === 'play') { ctx.globalAlpha = Math.min(1, (240 - frame) / 50); txt(RL.isTouch ? 'Swipe to steer the snake!' : 'Arrow keys or swipe to steer!', W / 2, 520, 26, '#fff', 'center'); ctx.globalAlpha = 1; }
+    }
+  }
+
+  function turn(x, y) { if (state !== 'play') return; if (queue.length < 2) queue.push({ x, y }); }
+  let sx = 0, sy = 0, down = false;
+  cv.addEventListener('pointerdown', e => { const q = pos(e); sx = q.x; sy = q.y; down = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+  cv.addEventListener('pointermove', e => {
+    if (!down) return; const q = pos(e), dx = q.x - sx, dy = q.y - sy; if (Math.hypot(dx, dy) < 26) return;
+    if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : -1, 0); else turn(0, dy > 0 ? 1 : -1); sx = q.x; sy = q.y;
+  });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false; }));
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'w') turn(0, -1); else if (k === 'ArrowDown' || k === 's') turn(0, 1); else if (k === 'ArrowLeft' || k === 'a') turn(-1, 0); else if (k === 'ArrowRight' || k === 'd') turn(1, 0);
+    if (k.startsWith('Arrow')) e.preventDefault();
+  });
+  RL.loop(update, draw);
+  RL.pick(k => { ch = k; RL.menu('🐍 Snake', [
+    { emoji: '🧱', label: 'Classic', val: 'walls', sub: 'Walls are dangerous!' },
+    { emoji: '🌀', label: 'Wrap-around', val: 'wrap', sub: 'Go through the edges' }
+  ], m => { mode = m; start(); }, 'Eat apples, grow long, and don\'t crash!'); }, 'Who is the snake?');
+})();
+</script>
+</body></html>
