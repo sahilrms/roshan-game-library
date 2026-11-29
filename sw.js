@@ -1,8 +1,8 @@
 /* Service worker: lets Roshan's Game Library work offline once it has been opened.
    Network first (so updates arrive when online), cache as the fallback. */
-const CACHE = 'roshan-library-v3';
+const CACHE = 'roshan-library-v4';
 const GAMES = ['adventure', 'space', 'runner', 'fruit', 'bubble', 'race', 'sports', 'math', 'memory',
-  'wordsearch', 'wordbuilder', 'puzzle', 'quiz', 'tictactoe', 'pet', 'drawing'];
+  'wordsearch', 'wordbuilder', 'puzzle', 'quiz', 'tictactoe', 'pet', 'drawing', 'music'];
 const CORE = ['./', 'index.html', 'manifest.json', 'shared/lib.js', 'shared/style.css', 'games/adventure/game.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'photos/roshan.jpg', 'photos/aykiz.jpg', 'photos/roshan.png', 'photos/aykiz.png']

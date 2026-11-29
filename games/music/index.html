@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Music Studio</title>
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+  body{background:linear-gradient(160deg,#5a2aa8,#12082e 75%) fixed}
+  .wrap{max-width:1100px}
+  .top{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:2px 0 8px}
+  .top .chip{padding:9px 14px;font-size:17px}
+  .beats{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;background:rgba(0,0,0,.28);border-radius:20px;padding:6px 10px;margin:0 auto 8px;width:fit-content;max-width:100%}
+  .beats b{font-size:15px}
+  .beats .chip{padding:7px 12px;font-size:15px}
+  .sec{display:none}
+  .sec.on{display:block}
+  .opts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+  #banner{text-align:center;font-weight:bold;font-size:19px;min-height:30px;margin-bottom:6px;color:#ffe680}
+  #banner .pb{height:10px;border-radius:6px;background:rgba(255,255,255,.2);margin:6px auto 0;max-width:420px;overflow:hidden}
+  #banner .pb i{display:block;height:100%;background:linear-gradient(90deg,#5ae07a,#ffd84a);width:0}
+  .frame{background:linear-gradient(#3a2210,#1a0e06);border-radius:16px 16px 10px 10px;padding:14px 10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.5);overflow-x:auto}
+  #kb{position:relative;display:flex;height:clamp(190px,40vh,340px);min-width:640px;touch-action:none;user-select:none}
+  .wk{flex:1;position:relative;background:#fff;border:2px solid #222;border-top:none;border-radius:0 0 10px 10px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;font-weight:bold;font-size:clamp(14px,2.2vw,22px);color:#444;box-shadow:inset 0 -10px 0 rgba(0,0,0,.08);transition:transform .05s;touch-action:none;margin-left:-1px}
+  .wk:first-child{margin-left:0}
+  .bk{position:absolute;top:0;height:62%;background:linear-gradient(#444,#000);border-radius:0 0 8px 8px;z-index:2;box-shadow:0 6px 8px rgba(0,0,0,.5),inset 0 -6px 0 rgba(255,255,255,.12);touch-action:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-size:12px;color:#ccc;font-weight:bold}
+  .wk.on{background:#ffd84a!important;transform:translateY(3px);box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+  .bk.on{background:linear-gradient(#ff9a3c,#c4521a);transform:translateY(2px)}
+  .wk.play{background:#7affb0!important}
+  .bk.play{background:linear-gradient(#3ae07a,#1a7a3a)}
+  .wk.next,.bk.next{animation:nx .6s infinite alternate}
+  @keyframes nx{from{box-shadow:0 0 0 0 #ffd84a}to{box-shadow:0 0 22px 8px #ffd84a;background:#fff3a0}}
+  .bk.next{background:linear-gradient(#ffe680,#d6a800)!important}
+  .nocol .wk{background:#fff!important}
+  .nocol .wk.on{background:#ffd84a!important}
+  .nonames .wk,.nonames .bk{color:transparent}
+  .pads{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:760px;margin:0 auto}
+  @media (max-width:560px){.pads{grid-template-columns:repeat(3,1fr)}}
+  .pad{aspect-ratio:1.55;border-radius:22px;border:4px solid #fff;color:#fff;font-weight:bold;font-size:clamp(14px,2.4vw,20px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;box-shadow:0 7px 0 rgba(0,0,0,.35);touch-action:manipulation;text-shadow:0 2px 0 rgba(0,0,0,.35);transition:transform .05s}
+  .pad .e{font-size:clamp(28px,5vw,42px);line-height:1}
+  .pad.hit{transform:translateY(5px) scale(.97);box-shadow:0 2px 0 rgba(0,0,0,.35);filter:brightness(1.35)}
+  .gl{text-align:center;font-weight:bold;margin:14px 0 6px;font-size:18px;color:#ffe680}
+  .songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .song{background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.5);border-radius:20px;padding:12px;text-align:center}
+  .song .e{font-size:40px}
+  .song .n{font-weight:bold;font-size:18px;margin:2px 0 8px}
+  .song .btns{display:flex;gap:8px;justify-content:center}
+  .song button{padding:9px 14px;border-radius:18px;border:3px solid #fff;font-weight:bold;font-size:16px;color:#fff;cursor:pointer;touch-action:manipulation}
+  .song .pl{background:linear-gradient(#4cd964,#2fa84f)}
+  .song .ln{background:linear-gradient(#6a8cff,#3a56d0)}
+</style></head>
+<body>
+<div class="wrap">
+  <h1>🎹 Music Studio</h1>
+  <div class="top" id="tabs"></div>
+  <div class="beats" id="beats"><b>🥁 Beat:</b></div>
+
+  <div class="sec on" id="s-piano">
+    <div class="opts" id="opts"></div>
+    <div id="banner"></div>
+    <div class="frame"><div id="kb"></div></div>
+  </div>
+  <div class="sec" id="s-pads"><div class="pads" id="pads"></div></div>
+  <div class="sec" id="s-songs"><p class="lead">Press ▶ to hear a song, or 🎓 to learn it: follow the glowing keys!</p><div class="songs" id="songs"></div></div>
+</div>
+<script src="../../shared/lib.js"></script>
+<script>
+(function () {
+  /* ---------- audio engine ---------- */
+  let AC = null, master = null, noiseBuf = null;
+  function A() {
+    if (!AC) {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      master = AC.createGain(); master.gain.value = 0.9;
+      const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+      noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  }
+  const freq = m => 440 * Math.pow(2, (m - 69) / 12);
+  const NOP = { off() {} };
+
+  function noteOn(m, inst, when) {
+    if (RL.muted) return NOP;
+    const a = A(), t = when || a.currentTime, f = freq(m), g = a.createGain(); g.connect(master);
+    let bus = g; const oscs = [];
+    if (inst === 'synth') { const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1900; lp.connect(g); bus = lp; }
+    const mk = (type, fr, gain) => { const o = a.createOscillator(); o.type = type; o.frequency.value = fr; const og = a.createGain(); og.gain.value = gain; o.connect(og); og.connect(bus); o.start(t); oscs.push(o); };
+    let sustain = false, tail = 2.4;
+    g.gain.setValueAtTime(0.0001, t);
+    if (inst === 'piano') { mk('triangle', f, 0.7); mk('sine', f * 2, 0.25); mk('sine', f * 3, 0.08); g.gain.linearRampToValueAtTime(0.55, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 2.2); }
+    else if (inst === 'organ') { sustain = true; mk('sine', f, 0.5); mk('sine', f * 2, 0.3); mk('sine', f * 3, 0.15); mk('sine', f * 4, 0.08); g.gain.linearRampToValueAtTime(0.4, t + 0.03); }
+    else if (inst === 'bells') { mk('sine', f, 0.6); mk('sine', f * 2.76, 0.25); mk('sine', f * 5.4, 0.1); g.gain.linearRampToValueAtTime(0.5, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + 2.0); }
+    else { sustain = true; mk('sawtooth', f, 0.4); mk('square', f * 1.006, 0.2); g.gain.linearRampToValueAtTime(0.38, t + 0.02); }
+    oscs.forEach(o => o.stop(t + tail + 0.5));
+    return {
+      off() {
+        const n = a.currentTime;
+        g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), n);
+        g.gain.setTargetAtTime(0, n, sustain ? 0.06 : inst === 'bells' ? 0.5 : 0.22);
+        oscs.forEach(o => { try { o.stop(n + 1.6); } catch (e) {} });
+      }
+    };
+  }
+
+  /* drums + effects (all take a start time t) */
+  function noise(t, dur, type, f, q, gain, fEnd) {
+    const a = A(), s = a.createBufferSource(); s.buffer = noiseBuf;
+    const bq = a.createBiquadFilter(); bq.type = type; bq.frequency.setValueAtTime(f, t); if (fEnd) bq.frequency.exponentialRampToValueAtTime(fEnd, t + dur); bq.Q.value = q || 1;
+    const g = a.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(bq); bq.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.05);
+  }
+  function tone(t, type, f0, f1, dur, gain, filt) {
+    const a = A(), o = a.createOscillator(), g = a.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    let out = o;
+    if (filt) { const bq = a.createBiquadFilter(); bq.type = filt[0]; bq.frequency.value = filt[1]; bq.Q.value = filt[2] || 1; o.connect(bq); out = bq; }
+    out.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  const D = {
+    kick: t => tone(t, 'sine', 160, 45, 0.35, 1),
+    snare: t => { noise(t, 0.18, 'highpass', 1500, 1, 0.7); tone(t, 'triangle', 220, 150, 0.1, 0.5); },
+    hat: t => noise(t, 0.05, 'highpass', 7000, 1, 0.4),
+    ohat: t => noise(t, 0.28, 'highpass', 7000, 1, 0.35),
+    clap: t => { [0, 0.012, 0.024].forEach(d => noise(t + d, 0.08, 'bandpass', 1500, 1.5, 0.6)); noise(t + 0.03, 0.2, 'bandpass', 1500, 1.5, 0.5); },
+    tom: t => tone(t, 'sine', 220, 90, 0.4, 0.9),
+    cymbal: t => noise(t, 1.2, 'highpass', 5000, 0.7, 0.4),
+    laser: t => tone(t, 'sawtooth', 2000, 150, 0.3, 0.3),
+    siren: t => { const a = A(), o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(500, t); o.frequency.linearRampToValueAtTime(1000, t + 0.4); o.frequency.linearRampToValueAtTime(500, t + 0.8); g.gain.setValueAtTime(0.4, t); g.gain.linearRampToValueAtTime(0.001, t + 0.85); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.9); },
+    boing: t => { const a = A(), o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.12); o.frequency.exponentialRampToValueAtTime(260, t + 0.5); g.gain.setValueAtTime(0.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55); const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 28; lg.gain.value = 40; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + 0.6); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.6); },
+    whoosh: t => noise(t, 0.7, 'bandpass', 300, 2, 0.9, 3500),
+    coin: t => { tone(t, 'square', 988, 988, 0.09, 0.2); tone(t + 0.08, 'square', 1319, 1319, 0.3, 0.2); },
+    wow: t => { tone(t, 'sine', 900, 250, 0.7, 0.5); tone(t, 'triangle', 905, 252, 0.7, 0.3); },
+    meow: t => tone(t, 'sawtooth', 520, 880, 0.18, 0.35, ['bandpass', 1100, 3]) || tone(t + 0.18, 'sawtooth', 880, 420, 0.4, 0.35, ['bandpass', 1100, 3]),
+    woof: t => { tone(t, 'sawtooth', 190, 95, 0.16, 0.6, ['lowpass', 900]); tone(t + 0.2, 'sawtooth', 190, 90, 0.2, 0.6, ['lowpass', 900]); },
+    quack: t => { tone(t, 'square', 560, 340, 0.16, 0.3, ['bandpass', 1300, 2]); tone(t + 0.2, 'square', 540, 330, 0.18, 0.3, ['bandpass', 1300, 2]); },
+    ribbit: t => { [0, 0.14, 0.32, 0.46].forEach((d, i) => tone(t + d, 'square', 120 + (i % 2) * 40, 220, 0.09, 0.3, ['lowpass', 700])); }
+  };
+  const PADS = [
+    ['kick', '🥁', 'Kick', '#e63946'], ['snare', '🪘', 'Snare', '#ff9a3c'], ['hat', '🎩', 'Hi-hat', '#ffd84a'], ['clap', '👏', 'Clap', '#5ae07a'],
+    ['tom', '🔵', 'Tom', '#2f7de1'], ['cymbal', '💥', 'Cymbal', '#b46cff'], ['laser', '🔫', 'Laser', '#ff5a9a'], ['siren', '🚨', 'Siren', '#e63946'],
+    ['boing', '🌀', 'Boing', '#4cc9ff'], ['whoosh', '💨', 'Whoosh', '#7a8aa8'], ['coin', '🪙', 'Coin', '#d6a800'], ['wow', '😲', 'Wow!', '#ff7ab8'],
+    ['meow', '🐱', 'Meow', '#ff9a3c'], ['woof', '🐶', 'Woof', '#8a5a2b'], ['quack', '🦆', 'Quack', '#2fa84f'], ['ribbit', '🐸', 'Ribbit', '#3a9a3a']
+  ];
+
+  /* ---------- beat loops ---------- */
+  const BEATS = {
+    rock: { n: '🎸 Rock', bpm: 104, k: [0, 8, 10], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], o: [] },
+    disco: { n: '🪩 Disco', bpm: 118, k: [0, 4, 8, 12], s: [4, 12], h: [], o: [2, 6, 10, 14] },
+    hip: { n: '🎤 Hip-hop', bpm: 90, k: [0, 3, 8, 11], s: [4, 12], h: [0, 2, 4, 6, 8, 10, 12, 14], o: [] }
+  };
+  let beat = null, step = 0, nextT = 0, sched = null;
+  function startBeat(k) {
+    stopBeat(); if (RL.muted) return; beat = k; step = 0; nextT = A().currentTime + 0.08;
+    sched = setInterval(() => {
+      const b = BEATS[beat], dur = 60 / b.bpm / 4;
+      while (nextT < AC.currentTime + 0.15) {
+        if (b.k.includes(step)) D.kick(nextT); if (b.s.includes(step)) D.snare(nextT); if (b.h.includes(step)) D.hat(nextT); if (b.o.includes(step)) D.ohat(nextT);
+        step = (step + 1) % 16; nextT += dur;
+      }
+    }, 25);
+    drawBeats();
+  }
+  function stopBeat() { clearInterval(sched); sched = null; beat = null; drawBeats(); }
+  function drawBeats() {
+    const box = document.getElementById('beats'); box.innerHTML = '<b>🥁 Beat:</b>';
+    Object.keys(BEATS).forEach(k => { const b = document.createElement('button'); b.className = 'chip' + (beat === k ? ' on' : ''); b.textContent = BEATS[k].n; b.onclick = () => beat === k ? stopBeat() : startBeat(k); box.appendChild(b); });
+    const s = document.createElement('button'); s.className = 'chip'; s.textContent = '⏹ Stop'; s.onclick = stopBeat; box.appendChild(s);
+  }
+
+  /* ---------- tabs ---------- */
+  const S = { tab: 'piano', inst: 'piano', colors: true, names: true };
+  const tabsEl = document.getElementById('tabs');
+  function drawTabs() {
+    tabsEl.innerHTML = '';
+    [['piano', '🎹 Piano'], ['pads', '🔊 Sound pads'], ['songs', '🎵 Songs']].forEach(([k, l]) => {
+      const b = document.createElement('button'); b.className = 'chip' + (S.tab === k ? ' on' : ''); b.textContent = l;
+      b.onclick = () => { S.tab = k; if (k !== 'piano') stopSong(); showTab(); }; tabsEl.appendChild(b);
+    });
+  }
+  function showTab() { ['piano', 'pads', 'songs'].forEach(k => document.getElementById('s-' + k).classList.toggle('on', S.tab === k)); drawTabs(); }
+
+  /* ---------- keyboard ---------- */
+  const WH = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84];
+  const BL = [61, 63, 66, 68, 70, 73, 75, 78, 80, 82];
+  const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  const PASTEL = { 0: '#ffc8c8', 2: '#ffe0b8', 4: '#fff4b0', 5: '#c8f4c0', 7: '#b8e0ff', 9: '#e0c8ff', 11: '#ffc8ea' };
+  const kb = document.getElementById('kb'), keyEl = {};
+  WH.forEach((m, i) => {
+    const d = document.createElement('div'); d.className = 'wk'; d.dataset.m = m; d.textContent = NAMES[m % 12]; d.style.background = PASTEL[m % 12]; kb.appendChild(d); keyEl[m] = d;
+  });
+  BL.forEach(m => {
+    const wi = WH.indexOf(m - 1), d = document.createElement('div'); d.className = 'bk'; d.dataset.m = m; d.textContent = NAMES[m % 12];
+    const w = 100 / WH.length, bw = w * 0.6; d.style.width = bw + '%'; d.style.left = ((wi + 1) * w - bw / 2) + '%'; kb.appendChild(d); keyEl[m] = d;
+  });
+  function drawOpts() {
+    const box = document.getElementById('opts'); box.innerHTML = '';
+    [['piano', '🎹 Piano'], ['organ', '⛪ Organ'], ['bells', '🔔 Bells'], ['synth', '🎛️ Synth']].forEach(([k, l]) => { const b = document.createElement('button'); b.className = 'chip' + (S.inst === k ? ' on' : ''); b.textContent = l; b.onclick = () => { S.inst = k; drawOpts(); const v = noteOn(72, k); setTimeout(() => v.off(), 250); }; box.appendChild(b); });
+    const c = document.createElement('button'); c.className = 'chip' + (S.colors ? ' on' : ''); c.textContent = '🌈 Colours'; c.onclick = () => { S.colors = !S.colors; kb.classList.toggle('nocol', !S.colors); drawOpts(); }; box.appendChild(c);
+    const n = document.createElement('button'); n.className = 'chip' + (S.names ? ' on' : ''); n.textContent = '🔤 Names'; n.onclick = () => { S.names = !S.names; kb.classList.toggle('nonames', !S.names); drawOpts(); }; box.appendChild(n);
+  }
+
+  /* learn mode + songs */
+  const SONGS = [
+    { n: 'Twinkle Twinkle Little Star', e: '⭐', bpm: 100, notes: [[60, 1], [60, 1], [67, 1], [67, 1], [69, 1], [69, 1], [67, 2], [65, 1], [65, 1], [64, 1], [64, 1], [62, 1], [62, 1], [60, 2], [67, 1], [67, 1], [65, 1], [65, 1], [64, 1], [64, 1], [62, 2], [67, 1], [67, 1], [65, 1], [65, 1], [64, 1], [64, 1], [62, 2], [60, 1], [60, 1], [67, 1], [67, 1], [69, 1], [69, 1], [67, 2], [65, 1], [65, 1], [64, 1], [64, 1], [62, 1], [62, 1], [60, 2]] },
+    { n: 'Mary Had a Little Lamb', e: '🐑', bpm: 110, notes: [[64, 1], [62, 1], [60, 1], [62, 1], [64, 1], [64, 1], [64, 2], [62, 1], [62, 1], [62, 2], [64, 1], [67, 1], [67, 2], [64, 1], [62, 1], [60, 1], [62, 1], [64, 1], [64, 1], [64, 1], [64, 1], [62, 1], [62, 1], [64, 1], [62, 1], [60, 3]] },
+    { n: 'Happy Birthday', e: '🎂', bpm: 96, notes: [[67, 0.75], [67, 0.25], [69, 1], [67, 1], [72, 1], [71, 2], [67, 0.75], [67, 0.25], [69, 1], [67, 1], [74, 1], [72, 2], [67, 0.75], [67, 0.25], [79, 1], [76, 1], [72, 1], [71, 1], [69, 1], [77, 0.75], [77, 0.25], [76, 1], [72, 1], [74, 1], [72, 2]] },
+    { n: 'Ode to Joy', e: '🎼', bpm: 108, notes: [[64, 1], [64, 1], [65, 1], [67, 1], [67, 1], [65, 1], [64, 1], [62, 1], [60, 1], [60, 1], [62, 1], [64, 1], [64, 1.5], [62, 0.5], [62, 2], [64, 1], [64, 1], [65, 1], [67, 1], [67, 1], [65, 1], [64, 1], [62, 1], [60, 1], [60, 1], [62, 1], [64, 1], [62, 1.5], [60, 0.5], [60, 2]] },
+    { n: 'Jingle Bells', e: '🔔', bpm: 120, notes: [[64, 1], [64, 1], [64, 2], [64, 1], [64, 1], [64, 2], [64, 1], [67, 1], [60, 1.5], [62, 0.5], [64, 4], [65, 1], [65, 1], [65, 1.5], [65, 0.5], [65, 1], [64, 1], [64, 1], [64, 0.5], [64, 0.5], [64, 1], [62, 1], [62, 1], [64, 1], [62, 2], [67, 2]] },
+    { n: 'Row, Row, Row Your Boat', e: '🚣', bpm: 104, notes: [[60, 1], [60, 1], [60, 0.75], [62, 0.25], [64, 1], [64, 0.75], [62, 0.25], [64, 0.75], [65, 0.25], [67, 2], [72, 0.5], [72, 0.5], [72, 0.5], [67, 0.5], [67, 0.5], [67, 0.5], [64, 0.5], [64, 0.5], [64, 0.5], [60, 0.5], [60, 0.5], [60, 0.5], [67, 0.75], [65, 0.25], [64, 0.75], [62, 0.25], [60, 2]] }
+  ];
+  let timers = [], learn = null;
+  const banner = document.getElementById('banner');
+  function clearMarks(c) { Object.values(keyEl).forEach(k => k.classList.remove(c)); }
+  function stopSong() {
+    timers.forEach(clearTimeout); timers = []; clearMarks('play'); clearMarks('next'); learn = null; banner.innerHTML = '';
+  }
+  function playSong(s) {
+    stopSong(); S.tab = 'piano'; showTab(); A();
+    const beatMs = 60000 / s.bpm; let t = 300;
+    banner.innerHTML = '▶ Playing: ' + s.e + ' ' + s.n + ' <button class="chip" id="stopb" style="padding:4px 12px;font-size:14px">⏹ Stop</button>';
+    document.getElementById('stopb').onclick = stopSong;
+    s.notes.forEach(([m, b]) => {
+      timers.push(setTimeout(() => { const v = noteOn(m, S.inst); keyEl[m].classList.add('play'); setTimeout(() => { v.off(); keyEl[m].classList.remove('play'); }, Math.max(120, b * beatMs * 0.85)); }, t));
+      t += b * beatMs;
+    });
+    timers.push(setTimeout(stopSong, t + 400));
+  }
+  function startLearn(s) {
+    stopSong(); S.tab = 'piano'; showTab(); A();
+    learn = { s, i: 0, mistakes: 0 }; showNext();
+  }
+  function showNext() {
+    clearMarks('next'); const L = learn; if (!L) return;
+    const n = L.s.notes.length;
+    banner.innerHTML = '🎓 ' + L.s.e + ' ' + L.s.n + ' — press the glowing key! (' + L.i + '/' + n + ') <button class="chip" id="stopb" style="padding:4px 12px;font-size:14px">⏹ Stop</button><div class="pb"><i style="width:' + (L.i / n * 100) + '%"></i></div>';
+    document.getElementById('stopb').onclick = stopSong;
+    keyEl[L.s.notes[L.i][0]].classList.add('next');
+  }
+  function learnPress(m) {
+    const L = learn; if (!L) return;
+    if (m === L.s.notes[L.i][0]) {
+      L.i++; RL.sfx.tick();
+      if (L.i >= L.s.notes.length) {
+        const s = L.s, n = s.notes.length, mis = L.mistakes; clearMarks('next'); learn = null; banner.innerHTML = '';
+        const score = Math.max(10, n * 10 - mis * 5);
+        RL.over({ id: 'music', title: 'You played it! 🎵', sub: s.n + ' • ' + mis + ' wrong ' + (mis === 1 ? 'key' : 'keys'), score, thr: [n * 4, n * 7, n * 9.5], retry: () => startLearn(s) });
+      } else showNext();
+    } else { L.mistakes++; keyEl[m].classList.add('shake'); setTimeout(() => keyEl[m].classList.remove('shake'), 400); }
+  }
+  function drawSongs() {
+    const box = document.getElementById('songs'); box.innerHTML = '';
+    SONGS.forEach(s => {
+      const d = document.createElement('div'); d.className = 'song'; d.innerHTML = '<div class="e">' + s.e + '</div><div class="n">' + s.n + '</div><div class="btns"><button class="pl">▶ Play</button><button class="ln">🎓 Learn</button></div>';
+      d.querySelector('.pl').onclick = () => playSong(s); d.querySelector('.ln').onclick = () => startLearn(s); box.appendChild(d);
+    });
+  }
+
+  /* pointer handling for the keys (multi-touch + glide) */
+  const act = new Map();
+  const keyAt = e => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.dataset && el.dataset.m ? el : null; };
+  function press(id, el) {
+    const m = +el.dataset.m; el.classList.add('on');
+    act.set(id, { el, v: noteOn(m, S.inst) }); learnPress(m);
+  }
+  function release(id) { const a = act.get(id); if (!a) return; a.el.classList.remove('on'); a.v.off(); act.delete(id); }
+  kb.addEventListener('pointerdown', e => { e.preventDefault(); const el = keyAt(e); if (!el) return; try { kb.setPointerCapture(e.pointerId); } catch (x) {} press(e.pointerId, el); });
+  kb.addEventListener('pointermove', e => { const a = act.get(e.pointerId); if (!a) return; const el = keyAt(e); if (el && el !== a.el) { release(e.pointerId); press(e.pointerId, el); } });
+  ['pointerup', 'pointercancel'].forEach(t => kb.addEventListener(t, e => release(e.pointerId)));
+  const KEYS = { a: 60, w: 61, s: 62, e: 63, d: 64, f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71, k: 72, o: 73, l: 74, p: 75, ';': 76, "'": 77 };
+  addEventListener('keydown', e => { if (e.repeat || S.tab !== 'piano') return; const m = KEYS[e.key.toLowerCase()]; if (m && keyEl[m] && !act.has('k' + m)) press('k' + m, keyEl[m]); });
+  addEventListener('keyup', e => { const m = KEYS[e.key.toLowerCase()]; if (m) release('k' + m); });
+
+  /* pads */
+  const padsEl = document.getElementById('pads');
+  PADS.forEach(([k, em, lb, col]) => {
+    const b = document.createElement('div'); b.className = 'pad'; b.style.background = 'linear-gradient(160deg,' + col + ',' + col + 'bb)'; b.innerHTML = '<span class="e">' + em + '</span>' + lb;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); if (RL.muted) return; const a = A(); D[k](a.currentTime + 0.01); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 120); });
+    padsEl.appendChild(b);
+  });
+
+  drawTabs(); drawOpts(); drawBeats(); drawSongs(); showTab();
+  addEventListener('pointerdown', () => { try { A(); } catch (e) {} }, { once: true });
+})();
+</script>
+</body></html>
