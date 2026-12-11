@@ -19,25 +19,43 @@
   .hero img{animation:bob 3s ease-in-out infinite}
   .hero img:last-child{animation-delay:-1.5s}
   @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-  .hero h1{margin:0;font-size:clamp(28px,6vw,54px);line-height:1.05;text-shadow:0 4px 0 #7a1f3a,0 0 24px rgba(255,216,74,.5);color:#ffd84a}
-  .hero h1 small{display:block;font-size:.5em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+  .hero h1{margin:0;font-size:clamp(28px,6vw,54px);line-height:1.05;background:linear-gradient(90deg,#ffd84a,#fff6b0,#ffb02e,#ffd84a);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:shine 4s linear infinite;filter:drop-shadow(0 4px 0 #7a1f3a) drop-shadow(0 0 14px rgba(255,216,74,.45))}
+  .hero h1 small{display:block;font-size:.5em;color:#fff;-webkit-text-fill-color:#fff}
+  @keyframes shine{from{background-position:0 0}to{background-position:300% 0}}
+  #bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+  #bg span{position:absolute;bottom:-70px;opacity:.28;animation:floatup linear infinite}
+  @keyframes floatup{from{transform:translateY(0) rotate(0)}to{transform:translateY(-118vh) rotate(300deg)}}
+  .wrap{position:relative;z-index:1}
+  .hero img{box-shadow:0 0 0 0 rgba(255,216,74,.6);animation:bob 3s ease-in-out infinite,halo 2.4s ease-out infinite}
+  @keyframes halo{to{box-shadow:0 0 0 16px rgba(255,216,74,0)}}
+  .badge{animation:cardin .6s .1s cubic-bezier(.2,1.4,.4,1) backwards}
+  .tabs{animation:cardin .6s .2s cubic-bezier(.2,1.4,.4,1) backwards}
+  @keyframes cardin{from{opacity:0;transform:translateY(34px) scale(.85)}to{opacity:1;transform:none}}
+  @keyframes wig{0%,100%{transform:rotate(0) scale(1)}25%{transform:rotate(-12deg) scale(1.18)}60%{transform:rotate(10deg) scale(1.18)}}
+  @keyframes icbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+  @keyframes blink{0%,100%{filter:brightness(1)}50%{filter:brightness(1.4)}}
   .badge{max-width:420px;margin:10px auto 16px;background:rgba(0,0,0,.3);border:3px solid rgba(255,255,255,.5);border-radius:22px;padding:10px 16px;text-align:center;font-weight:bold}
   .badge .pb{height:14px;border-radius:8px;background:rgba(255,255,255,.2);margin-top:8px;overflow:hidden}
   .badge .pb i{display:block;height:100%;background:linear-gradient(90deg,#ffd84a,#ff9a3c);border-radius:8px;transition:width .6s}
   .tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:16px}
-  .gc{position:relative;display:block;text-decoration:none;color:#fff;border-radius:24px;border:4px solid rgba(255,255,255,.85);overflow:hidden;box-shadow:0 8px 0 rgba(0,0,0,.35),0 14px 24px rgba(0,0,0,.3);transition:transform .15s;touch-action:manipulation}
-  .gc:active{transform:translateY(5px) scale(.98);box-shadow:0 3px 0 rgba(0,0,0,.35)}
-  .gc .ic{font-size:72px;text-align:center;padding:18px 0 4px;filter:drop-shadow(0 6px 4px rgba(0,0,0,.35))}
+  .gc{position:relative;display:block;text-decoration:none;color:#fff;border-radius:24px;border:4px solid rgba(255,255,255,.85);overflow:hidden;box-shadow:0 8px 0 rgba(0,0,0,.35),0 14px 24px rgba(0,0,0,.3);transition:transform .18s cubic-bezier(.2,1.4,.4,1),box-shadow .18s;touch-action:manipulation;animation:cardin .55s cubic-bezier(.2,1.4,.4,1) backwards;animation-delay:calc(var(--i,0) * 38ms + .25s)}
+  .gc:hover{transform:translateY(-7px) rotate(-1deg) scale(1.04);box-shadow:0 14px 0 rgba(0,0,0,.3),0 22px 34px rgba(0,0,0,.35)}
+  .gc:hover .ic{animation:wig .7s ease-in-out}
+  .gc::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
+  .gc:hover::after{transform:translateX(120%);transition:transform .7s}
+  .gc:active{transform:translateY(5px) scale(.97);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+  .gc .ic{font-size:72px;text-align:center;padding:18px 0 4px;filter:drop-shadow(0 6px 4px rgba(0,0,0,.35));animation:icbob 3s ease-in-out infinite;animation-delay:calc(var(--i,0) * -230ms)}
   .gc .nm{font-weight:bold;font-size:21px;text-align:center;padding:0 8px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
   .gc .tg{font-size:14px;text-align:center;opacity:.92;padding:2px 8px 6px}
   .gc .bs{background:rgba(0,0,0,.3);text-align:center;padding:6px;font-size:15px;font-weight:bold}
-  .gc .nw{position:absolute;top:8px;right:-30px;background:#ff4d6d;color:#fff;font-size:12px;font-weight:bold;padding:3px 34px;transform:rotate(35deg)}
+  .gc .nw{position:absolute;top:8px;right:-30px;background:#ff4d6d;color:#fff;font-size:12px;font-weight:bold;padding:3px 34px;transform:rotate(35deg);animation:blink 1.5s ease-in-out infinite}
   .foot{text-align:center;opacity:.7;margin-top:26px;font-size:14px}
   #install{display:none;position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));padding:10px 16px;border-radius:22px;border:3px solid #fff;background:#2fa84f;color:#fff;font-weight:bold;font-size:16px;z-index:5;touch-action:manipulation}
 </style>
 </head>
 <body>
+<div id="bg"></div>
 <div class="wrap">
   <div class="hero">
     <span id="f1"></span>
@@ -113,9 +131,10 @@ function best(g) {
 }
 function render() {
   const grid = document.getElementById('grid'); grid.innerHTML = '';
-  GAMES.filter(g => cat === 'all' || g.cat === cat).forEach(g => {
+  GAMES.filter(g => cat === 'all' || g.cat === cat).forEach((g, idx) => {
     const a = document.createElement('a');
-    a.className = 'gc'; a.href = (g.path || 'games/' + g.id + '/');
+    a.className = 'gc'; a.href = (g.path || 'games/' + g.id + '/'); a.style.setProperty('--i', Math.min(idx, 24));
+    a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); RL.sfx.pop(560); RL.sfx.whoosh(); RL.fx.sparkle(e.clientX, e.clientY, 16, 'rainbow'); a.style.transform = 'scale(1.08)'; setTimeout(() => { location.href = a.href; }, 220); });
     a.style.background = 'linear-gradient(160deg,' + g.c[0] + ',' + g.c[1] + ')';
     const b = best(g);
     a.innerHTML = (b ? '' : '<div class="nw">NEW</div>') + '<div class="ic">' + g.emoji + '</div><div class="nm">' + g.name + '</div><div class="tg">' + g.tag + '</div><div class="bs">' + (b ? '🏆 Best: ' + b : '▶ Play now') + '</div>';
@@ -124,15 +143,24 @@ function render() {
   const tabs = document.getElementById('tabs'); tabs.innerHTML = '';
   TABS.forEach(([k, l]) => {
     const t = document.createElement('button'); t.className = 'chip' + (k === cat ? ' on' : ''); t.textContent = l;
-    t.onclick = () => { cat = k; render(); }; tabs.appendChild(t);
+    t.onclick = () => { cat = k; RL.sfx.tick(); render(); }; tabs.appendChild(t);
   });
 }
 function badge() {
   const d = RL.data(), L = RL.levelInfo(d.stars);
-  document.getElementById('badge').innerHTML = '⭐ ' + d.stars + ' stars &nbsp;•&nbsp; Level ' + L.level + ': ' + L.title +
-    '<div class="pb"><i style="width:' + (L.into / L.need * 100) + '%"></i></div>' +
+  document.getElementById('badge').innerHTML = '⭐ <b id="starn">0</b> stars &nbsp;•&nbsp; Level ' + L.level + ': ' + L.title +
+    '<div class="pb"><i style="width:0"></i></div>' +
     '<div style="font-size:13px;font-weight:normal;opacity:.85;margin-top:4px">' + (L.need - L.into) + ' more stars to level up!</div>';
+  const n = document.getElementById('starn'), bar = document.querySelector('.badge .pb i'), t0 = performance.now();
+  setTimeout(() => { bar.style.width = (L.into / L.need * 100) + '%'; }, 80);
+  (function count() { const k = Math.min(1, (performance.now() - t0) / 900); n.textContent = Math.round(d.stars * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(count); })();
 }
+/* floating background icons + sound button */
+(function () {
+  const bg = document.getElementById('bg'), em = ['⭐', '✨', '🎈', '🎮', '🌈', '🚀', '🎵', '💫', '🧩', '⚽'];
+  for (let i = 0; i < 16; i++) { const s = document.createElement('span'); s.textContent = em[i % em.length]; s.style.left = (Math.random() * 100) + '%'; s.style.fontSize = (18 + Math.random() * 30) + 'px'; s.style.animationDuration = (16 + Math.random() * 18) + 's'; s.style.animationDelay = (-Math.random() * 30) + 's'; bg.appendChild(s); }
+  const am = document.createElement('button'); am.className = 'rl-fab rl-mute'; am.style.left = 'max(8px,env(safe-area-inset-left))'; am.textContent = RL.AUDIO_ICONS[RL.mode]; am.title = 'Sound: tap to change'; am.onclick = () => RL.cycleAudio(); document.body.appendChild(am);
+})();
 RL.ready.then(() => {
   document.getElementById('f1').appendChild(RL.faceImg('roshan', 84));
   document.getElementById('f2').appendChild(RL.faceImg('aykiz', 84));

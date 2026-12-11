@@ -798,6 +798,12 @@ let gameSpeed = (function () { let v = 1; try { v = +localStorage.getItem('rl_sp
     const t = toast; setTimeout(() => t.remove(), 1300);
   };
 })();
+/* shared background music + sound-mode button (from shared/lib.js) */
+(function () {
+  const b = document.getElementById('aud'); if (!b || !window.RL) return;
+  const show = () => { b.textContent = RL.AUDIO_ICONS[RL.mode]; muted = RL.mode === 0; };
+  show(); b.onclick = () => { RL.cycleAudio(); show(); };
+})();
 let uiShow = null, uiTwo = null;
 function loop(t) {
   const show = isTouch && state === 'play', two = players.length === 2;

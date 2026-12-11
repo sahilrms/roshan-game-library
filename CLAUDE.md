@@ -35,7 +35,12 @@ tools/check_games.py  Syntax + consistency checker  ->  python tools/check_games
 | `RL.over({id,title,sub,score,thr,retry})` | Game-over card: records best score, awards 0–3 ⭐ using `thr=[a,b,c]`, Play again / Library |
 | `RL.finish(id,score,thr)` | Same scoring without the overlay. Best scores + stars live in `localStorage` key `rl_v1` |
 | `RL.face(ctx,key,x,y,r)` | Draws a face (photo or cartoon) – `key` is `'roshan'` or `'aykiz'`. `RL.faceImg/faceURL` for DOM |
-| `RL.beep`, `RL.sfx.*` | Synthesised sounds (no audio files). `RL.muted` is persisted |
+| `RL.beep`, `RL.sfx.*` | Synthesised, layered sounds with a soft echo (no audio files): `coin jump hit pop(f) shoot tick ok bad slice whoosh boing star(i) levelup win lose`. `RL.muted` = (mode is silent) |
+| `RL.mode`, `RL.setAudio(m)`, `RL.cycleAudio()` | Sound mode 2 = sound + music (default), 1 = effects only, 0 = silent (`localStorage` `rl_audio`). The 🔊 button cycles it |
+| `RL.music` | Generated background tune per game (`action`/`fun`/`chill`, picked from the game id in `KIND` inside lib.js). Skipped on the home page and for `music`, `simon`, `hangman` (`NOMUSIC`). `RL.music.duck(v)` lowers it under overlays |
+| `RL.fx.*` | Full-screen effects layer: `ripple(x,y)`, `sparkle(x,y,n,color)`, `confetti(n)`, `fireworks(n)`, `shake(amp,ms)`, `flash(color,ms)`. Touch ripples appear on every tap automatically |
+| sound → visual hooks | `RL.sfx.pop/coin/ok` also sparkle where the child last touched; `win` throws confetti; `hit`/`lose` shake the screen. So games get effects just by playing sounds |
+| `RL.toast(text)` | Small pop-in message at the top of the screen |
 | `RL.speed` / `RL.SPEEDS` | 0.7 / 1 / 1.3 / 1.6 game speed, saved in `localStorage` `rl_speed` |
 | `RL.ready` | Promise: photos finished loading (or failed) – wait for it before using faces |
 | `RL.shuffle/rand/clamp` | Small utilities |
@@ -49,7 +54,7 @@ Canvas games call `RL.canvas` + `RL.loop` + `RL.pick/menu`. DOM games link `shar
 1. Create `games/<id>/index.html` (copy a similar game; script src is `../../shared/lib.js`).
 2. Pick `thr:[one,two,three]` score thresholds so a normal good play earns 2 stars.
 3. Add a card to the `GAMES` array in `index.html` (`id, name, emoji, tag, cat:'action'|'brain'|'fun', c:[color1,color2]`).
-4. Add `'<id>'` to the `GAMES` list in `sw.js` **and bump `CACHE`** (e.g. `roshan-library-v13` → `v14`);
+4. Add `'<id>'` to the `GAMES` list in `sw.js` **and bump `CACHE`** (e.g. `roshan-library-v14` → `v15`);
    update the version mentioned in `HOSTING.md`.
 5. `python tools/check_games.py` must print `0 problem(s)`.
 6. Test in a browser (see below). Commit with the attribution line from the session, then `git push origin main`
@@ -64,6 +69,11 @@ Canvas games call `RL.canvas` + `RL.loop` + `RL.pick/menu`. DOM games link `shar
 - Keyboard handlers added per round must be removed first (`window.__k… = handler`) or they stack on replay.
 - Don't leave debug hooks (`window.__x`) in committed games.
 - Speed setting scales the whole loop, so frame-based timers (Bubble Pop, Pet Catcher) also speed up/slow down.
+- `window.RL_NOHOME` only hides the shared buttons (Adventure and the home page set it). Music is skipped by game id, not by that flag.
+  Page flags to set *before* loading lib.js: `RL_NOFS` (no fullscreen), `RL_NORIPPLE` (no tap ripples – used in Drawing Pad and
+  Commando), `RL_NOMUSIC` (no background music).
+- Games that make their own tones (Simon, Music Studio, spelling-bee speech) must stay out of the music list or the background tune clashes.
+- Sound can't be heard in headless tests: count `createOscillator` calls (patch `BaseAudioContext.prototype`) to prove music/sfx play or stop.
 - Child photos stay out of git (`.gitignore`). Hosted copies therefore show cartoon faces.
 - Git on Windows prints harmless "LF will be replaced by CRLF" warnings.
 
@@ -85,6 +95,10 @@ Canvas games call `RL.canvas` + `RL.loop` + `RL.pick/menu`. DOM games link `shar
 - Mobile/tablet support: pointer/touch controls, on-screen buttons where needed, landscape prompt, fullscreen on first tap.
 - Faces of Roshan & Aykiz used as characters/pieces; cartoon fallback when photos are missing.
 - Visual polish in Adventure (parallax, 3D-style shading, squash & stretch, shadows).
+- **Animation + sound polish (all games):** layered sound effects with echo; generated background music in three moods with a
+  3-state sound button (sound+music / effects only / silent); touch ripples, sparkles at the tap point, confetti, screen shake and
+  flashes; animated game-over card (score counts up, stars pop one by one with a chime, trophy wobble, fireworks on 3 stars);
+  pop-in menus; animated home page (shimmering title, floating icons, staggered card entrance, hover wiggle, tap sound + sparkles).
 
 **Games**
 - *Action / arcade:* Roshan's Adventure (platformer, 3 levels, 2-player), Jungle Commando (Contra-style), Metro Runner
@@ -110,7 +124,9 @@ Priority order. Ask the user before starting big items.
 - [ ] **Rewards:** badges/achievements, daily challenge, unlockable stickers/avatars, per-game local high-score table.
 - [ ] **Parent controls:** screen-time timer with warnings, hide games, simple PIN.
 - [ ] Save progress where it matters (Adventure level reached, Slingshot level, Mini Golf hole).
-- [ ] Recorded music/sound effects instead of only synthesised beeps (keep offline + small).
+- [ ] Recorded music/sound effects instead of only synthesised sounds (keep offline + small).
+- [ ] Per-game animation passes (character sprites, hit/death animations, level-intro banners) beyond the shared effects layer;
+      a "lite effects" switch for slow tablets.
 - [ ] Better physics for Carrom, Slingshot Smash and Mini Golf (currently simplified).
 - [ ] Add **Chess** (Checkers exists), a harder Boggle mode with a larger dictionary, more levels for short games.
 - [ ] Optional online two-player (would need a server – discuss privacy first).
