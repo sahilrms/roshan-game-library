@@ -54,7 +54,7 @@ Canvas games call `RL.canvas` + `RL.loop` + `RL.pick/menu`. DOM games link `shar
 1. Create `games/<id>/index.html` (copy a similar game; script src is `../../shared/lib.js`).
 2. Pick `thr:[one,two,three]` score thresholds so a normal good play earns 2 stars.
 3. Add a card to the `GAMES` array in `index.html` (`id, name, emoji, tag, cat:'action'|'brain'|'fun', c:[color1,color2]`).
-4. Add `'<id>'` to the `GAMES` list in `sw.js` **and bump `CACHE`** (e.g. `roshan-library-v14` → `v15`);
+4. Add `'<id>'` to the `GAMES` list in `sw.js` **and bump `CACHE`** (e.g. `roshan-library-v15` → `v16`);
    update the version mentioned in `HOSTING.md`.
 5. `python tools/check_games.py` must print `0 problem(s)`.
 6. Test in a browser (see below). Commit with the attribution line from the session, then `git push origin main`
@@ -72,6 +72,9 @@ Canvas games call `RL.canvas` + `RL.loop` + `RL.pick/menu`. DOM games link `shar
 - `window.RL_NOHOME` only hides the shared buttons (Adventure and the home page set it). Music is skipped by game id, not by that flag.
   Page flags to set *before* loading lib.js: `RL_NOFS` (no fullscreen), `RL_NORIPPLE` (no tap ripples – used in Drawing Pad and
   Commando), `RL_NOMUSIC` (no background music).
+- **Sound, music and effects must never block gameplay.** lib.js wraps every `RL.sfx/fx/music/beep` call in try/catch and builds the audio
+  graph inside try/catch (a device that can't do it just stays silent). `RL.loop` also catches errors so one bad frame can't freeze a game,
+  and any script error shows a small red "Something went wrong" banner on screen – ask the user to read it out if a game won't load on their tablet.
 - Games that make their own tones (Simon, Music Studio, spelling-bee speech) must stay out of the music list or the background tune clashes.
 - Sound can't be heard in headless tests: count `createOscillator` calls (patch `BaseAudioContext.prototype`) to prove music/sfx play or stop.
 - Child photos stay out of git (`.gitignore`). Hosted copies therefore show cartoon faces.

@@ -29,4 +29,4 @@ before uploading – the games then show cartoon faces instead.
 ## Updating later
 Upload the changed folder again (same site). The app fetches the newest files whenever the tablet
 is online. If a change doesn't show, close and reopen the app once.
-In `sw.js`, change `roshan-library-v14` to `v15` (and so on) to force every device to refresh.
+In `sw.js`, change `roshan-library-v15` to `v16` (and so on) to force every device to refresh.

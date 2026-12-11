@@ -107,14 +107,16 @@
   function initAudio() {
     if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
     try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; return; }
-    master = AC.createGain(); master.gain.value = 0.9;
-    const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
-    sfxBus = AC.createGain(); musicBus = AC.createGain(); musicBus.gain.value = RL.mode === 2 ? 1 : 0;
-    sfxBus.connect(master); musicBus.connect(master);
-    const send = AC.createGain(), dl = AC.createDelay(), fb = AC.createGain(), lp = AC.createBiquadFilter();   // soft echo on sound effects
-    send.gain.value = 0.2; dl.delayTime.value = 0.12; fb.gain.value = 0.28; lp.type = 'lowpass'; lp.frequency.value = 2400;
-    sfxBus.connect(send); send.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(master);
-    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    try {
+      master = AC.createGain(); master.gain.value = 0.9;
+      const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+      sfxBus = AC.createGain(); musicBus = AC.createGain(); musicBus.gain.value = RL.mode === 2 ? 1 : 0;
+      sfxBus.connect(master); musicBus.connect(master);
+      const send = AC.createGain(), dl = AC.createDelay(), fb = AC.createGain(), lp = AC.createBiquadFilter();   // soft echo on sound effects
+      send.gain.value = 0.2; dl.delayTime.value = 0.12; fb.gain.value = 0.28; lp.type = 'lowpass'; lp.frequency.value = 2400;
+      sfxBus.connect(send); send.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(master);
+      noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { AC = null; sfxBus = musicBus = null; return; }   // this device can't do our audio graph: stay silent, never break the game
     if (!audioDone) { audioDone = true; RL.music.auto(); }
   }
   RL.beep = function (freq, dur, type, vol, slideTo, delay, o) {
@@ -265,6 +267,21 @@
   RL.sfx.hit = () => { raw.hit(); const t = nowMs(); if (t - lastFx.shake > 600) { lastFx.shake = t; RL.fx.shake(6, 300); RL.fx.flash('rgba(255,70,70,.2)', 220); } };
   RL.sfx.lose = () => { raw.lose(); const t = nowMs(); if (t - lastFx.shake > 600) { lastFx.shake = t; RL.fx.shake(9, 420); } };
 
+  /* safety net: a sound/effect/music problem on some device must NEVER stop a game or a menu from working */
+  const safe = o => Object.keys(o).forEach(k => { const f = o[k]; if (typeof f === 'function') o[k] = function () { try { return f.apply(this, arguments); } catch (e) { /* ignore */ } }; });
+  safe(RL.sfx); safe(RL.fx); safe(RL.music);
+  { const b0 = RL.beep; RL.beep = function () { try { b0.apply(null, arguments); } catch (e) { /* ignore */ } }; }
+  /* if something does go wrong, show a small readable message instead of a silent blank screen */
+  let errShown = false;
+  function showErr(msg) {
+    if (errShown || !document.body) return; errShown = true;
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:200;background:#7a1020;color:#fff;font:14px sans-serif;padding:10px 14px;border-radius:12px;border:2px solid #fff;word-break:break-word';
+    d.textContent = '⚠ Something went wrong: ' + msg + '  (tap to hide)'; d.onclick = () => d.remove(); document.body.appendChild(d);
+  }
+  addEventListener('error', e => showErr((e.message || 'error') + (e.filename ? ' @' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno : '')));
+  addEventListener('unhandledrejection', e => showErr(String((e.reason && e.reason.message) || e.reason)));
+
   /* ---------- styles for shared UI ---------- */
   const css = `
 body{animation:rlfade .4s ease-out}
@@ -357,8 +374,9 @@ canvas.rl-cv{animation:rlzoom .55s ease-out}
     function f(t) {
       acc += Math.min(t - last, 100); last = t;
       const stepMs = 1000 / (60 * RL.speed);
-      if (!RL.paused) { while (acc >= stepMs) { update(); acc -= stepMs; } } else acc = 0;
-      draw(); requestAnimationFrame(f);
+      try { if (!RL.paused) { while (acc >= stepMs) { update(); acc -= stepMs; } } else acc = 0; draw(); }
+      catch (e) { acc = 0; if (!f.warned) { f.warned = true; console.error(e); showErr((e && e.message) || 'game error'); } }   // keep the loop alive
+      requestAnimationFrame(f);
     }
     requestAnimationFrame(t => { last = t; f(t); });
     document.addEventListener('visibilitychange', () => { RL.paused = document.hidden; });
@@ -396,7 +414,7 @@ canvas.rl-cv{animation:rlzoom .55s ease-out}
       const b = document.createElement('button'); b.className = 'rl-opt';
       b.innerHTML = (it.img ? '' : '<span class="e">' + it.emoji + '</span>') + it.label + (it.sub ? '<small>' + it.sub + '</small>' : '');
       if (it.img) b.insertBefore(it.img, b.firstChild);
-      b.onclick = () => { RL.sfx.pop(620); RL.closeOverlay(); cb(it.val); };
+      b.onclick = () => { RL.closeOverlay(); try { RL.sfx.pop(620); } catch (e) { /* sound is optional */ } cb(it.val); };
       box.appendChild(b);
     });
   };

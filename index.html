@@ -134,7 +134,11 @@ function render() {
   GAMES.filter(g => cat === 'all' || g.cat === cat).forEach((g, idx) => {
     const a = document.createElement('a');
     a.className = 'gc'; a.href = (g.path || 'games/' + g.id + '/'); a.style.setProperty('--i', Math.min(idx, 24));
-    a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); RL.sfx.pop(560); RL.sfx.whoosh(); RL.fx.sparkle(e.clientX, e.clientY, 16, 'rainbow'); a.style.transform = 'scale(1.08)'; setTimeout(() => { location.href = a.href; }, 220); });
+    a.addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault();
+      const go = () => { location.href = a.href; }, timer = setTimeout(go, 220);   // always open the game, whatever happens to the sound/effects
+      try { RL.sfx.pop(560); RL.sfx.whoosh(); RL.fx.sparkle(e.clientX, e.clientY, 16, 'rainbow'); a.style.transform = 'scale(1.08)'; } catch (x) { clearTimeout(timer); go(); }
+    });
     a.style.background = 'linear-gradient(160deg,' + g.c[0] + ',' + g.c[1] + ')';
     const b = best(g);
     a.innerHTML = (b ? '' : '<div class="nw">NEW</div>') + '<div class="ic">' + g.emoji + '</div><div class="nm">' + g.name + '</div><div class="tg">' + g.tag + '</div><div class="bs">' + (b ? '🏆 Best: ' + b : '▶ Play now') + '</div>';
