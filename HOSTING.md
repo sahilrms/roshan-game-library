@@ -15,6 +15,11 @@ All paths are relative, so it works at the top of a site *or* inside a sub-folde
   deploy from the `main` branch. Link: `https://<username>.github.io/<repo>/`
 - **Cloudflare Pages:** "Upload assets", drag the folder. Link: `https://<name>.pages.dev`
 
+## Playing on your own computer
+Double-click **`play-on-this-computer.bat`** (needs Python). It opens the library at http://localhost:8123/ .
+Opening the files inside the Claude app's file preview does **not** work – that preview is a static snapshot that can't
+run the games' scripts (you'd see "RL is not defined"). Use the launcher, the live link, or a normal browser instead.
+
 ## Install on the tablet
 - **Android (Chrome):** open the link → tap **Install** on the home page (or ⋮ → *Install app*).
 - **iPad (Safari):** open the link → Share button → **Add to Home Screen**.

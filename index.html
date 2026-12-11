@@ -133,7 +133,7 @@ function render() {
   const grid = document.getElementById('grid'); grid.innerHTML = '';
   GAMES.filter(g => cat === 'all' || g.cat === cat).forEach((g, idx) => {
     const a = document.createElement('a');
-    a.className = 'gc'; a.href = (g.path || 'games/' + g.id + '/'); a.style.setProperty('--i', Math.min(idx, 24));
+    a.className = 'gc'; a.href = (g.path || 'games/' + g.id + '/') + 'index.html';   // explicit file so it also works when opened straight from a folder (file://) a.style.setProperty('--i', Math.min(idx, 24));
     a.addEventListener('click', e => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault();
       const go = () => { location.href = a.href; }, timer = setTimeout(go, 220);   // always open the game, whatever happens to the sound/effects
